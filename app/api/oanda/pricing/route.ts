@@ -67,13 +67,13 @@ export async function GET() {
     const prices = (payload.prices ?? []).map((item) => ({
       pair: item.instrument.replace("_", "/"),
       instrument: item.instrument,
-      bid: item.bids?.[0]?.price ? Number(item.bids[0].price) : Number(item.closeoutBid),
-      ask: item.asks?.[0]?.price ? Number(item.asks[0].price) : Number(item.closeoutAsk),
+      bid: item.bids?.[0]?.price ? Number(item.bids[0].price) : Number.NaN,
+      ask: item.asks?.[0]?.price ? Number(item.asks[0].price) : Number.NaN,
       bidLiquidity: item.bids?.[0]?.liquidity ? Number(item.bids[0].liquidity) : null,
       askLiquidity: item.asks?.[0]?.liquidity ? Number(item.asks[0].liquidity) : null,
       time: item.time ?? new Date().toISOString(),
       status: item.status ?? "unknown",
-    })).filter((item) => Number.isFinite(item.bid) && Number.isFinite(item.ask));
+    })).filter((item) => item.status === "tradeable" && Number.isFinite(item.bid) && Number.isFinite(item.ask));
 
     return NextResponse.json({
       configured: true,
