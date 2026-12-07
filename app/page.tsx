@@ -93,8 +93,8 @@ export default function Home() {
           setDerivQuotes((current) => ({
             ...current,
             [pair]: {
-              bid: hasBidAsk ? Number(tick.bid) : quote,
-              ask: hasBidAsk ? Number(tick.ask) : quote,
+              bid: hasBidAsk ? Number(tick.bid) : Number.NaN,
+              ask: hasBidAsk ? Number(tick.ask) : Number.NaN,
               quote,
               time: (Number(tick.epoch) || Date.now() / 1000) * 1000,
               bidAskAvailable: hasBidAsk,
@@ -247,8 +247,8 @@ export default function Home() {
       </section>
 
       <section className="feed-grid">
-        <FeedCard name="Deriv" detail="Public WebSocket · Market ticks" status={derivStatus} tone={derivStatus === "Live" ? "good" : "muted"} />
-        <FeedCard name="OANDA" detail={`v20 pricing · ${oandaEnvironment} account`} status={oandaStatus} tone={oandaStatus === "Live" ? "good" : oandaStatus === "Feed error" ? "bad" : "muted"} />
+        <FeedCard name="Deriv" detail="Public WebSocket · indicative ticks" status={derivStatus} tone={derivStatus === "Live" ? "good" : "muted"} />
+        <FeedCard name="OANDA" detail={`v20 pricing · ${oandaEnvironment} · polled every 3s`} status={oandaStatus} tone={oandaStatus === "Live" ? "good" : oandaStatus === "Feed error" ? "bad" : "muted"} />
         <div className="metric-card">
           <div className="metric-label">CURRENT NET SIGNALS</div>
           <div className={`metric-value ${positiveCount ? "positive" : ""}`}>{positiveCount.toString().padStart(2, "0")}</div>
@@ -277,7 +277,7 @@ export default function Home() {
             <thead>
               <tr>
                 <th>PAIR</th>
-                <th><span className="provider-dot deriv-dot" /> DERIV BID / ASK</th>
+                <th><span className="provider-dot deriv-dot" /> DERIV PRICE</th>
                 <th><span className="provider-dot oanda-dot" /> OANDA BID / ASK</th>
                 <th>SPREAD (PIPS)</th>
                 <th>BEST GROSS GAP</th>
@@ -290,8 +290,8 @@ export default function Home() {
                 <tr key={row.pair}>
                   <td><strong className="pair-name">{row.pair}</strong><span className="pair-type">SPOT FX</span></td>
                   <td>
-                    <div className="quote-pair"><span>{fmt(row.deriv?.bid, row.pair)}</span><span>{fmt(row.deriv?.ask, row.pair)}</span></div>
-                    <div className="cell-note">{row.deriv ? (row.deriv.bidAskAvailable ? ageLabel(row.deriv.time) : "Quote only · no bid/ask") : "Waiting for tick"}</div>
+                    <div className="quote-pair">{row.deriv?.bidAskAvailable ? <><span>{fmt(row.deriv.bid, row.pair)}</span><span>{fmt(row.deriv.ask, row.pair)}</span></> : <span>{row.deriv ? `Indicative ${fmt(row.deriv.quote, row.pair)}` : "—"}</span>}</div>
+                    <div className="cell-note">{row.deriv ? (row.deriv.bidAskAvailable ? `Bid/ask · ${ageLabel(row.deriv.time)}` : `Indicative tick · ${ageLabel(row.deriv.time)}`) : "Waiting for tick"}</div>
                   </td>
                   <td>
                     <div className="quote-pair"><span>{fmt(row.oanda?.bid, row.pair)}</span><span>{fmt(row.oanda?.ask, row.pair)}</span></div>
@@ -306,7 +306,7 @@ export default function Home() {
             </tbody>
           </table>
         </div>
-        <div className="table-foot"><span>All prices are provider quotes, not guaranteed fills.</span><span>Signals require fresh bid/ask on both feeds.</span></div>
+        <div className="table-foot"><span>All prices are provider quotes, not guaranteed fills.</span><span>Signals require fresh bid/ask on both feeds; Deriv public ticks may be indicative only.</span></div>
       </section>
 
       <section className="lower-grid">
@@ -320,7 +320,7 @@ export default function Home() {
             <div><strong>Minimum net edge</strong><p>Only flag signals at or above this level</p></div>
             <label className="number-input"><input type="number" min="0" step="0.1" value={minimumEdge} onChange={(event) => setMinimumEdge(event.target.value)} /><span>pips</span></label>
           </div>
-          <div className="method-note"><strong>Calculation</strong><p>Buy at the lower provider ask and sell at the higher provider bid. The displayed net edge subtracts your estimated additional costs. Provider spreads are already reflected in bid/ask.</p></div>
+          <div className="method-note"><strong>Calculation</strong><p>Buy at the lower provider ask and sell at the higher provider bid. The displayed net edge subtracts your estimated additional costs. Provider spreads are already reflected in bid/ask. Indicative Deriv ticks are never used to calculate a signal.</p></div>
         </div>
 
         <div className="panel">
