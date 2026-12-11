@@ -3,6 +3,7 @@
 #property strict
 
 input string BridgeUrl = "http://127.0.0.1:3000/api/bridge/quotes/batch";
+input string HeartbeatUrl = "http://127.0.0.1:3000/api/connectors/heartbeat";
 input string BridgeToken = "CHANGE_ME";
 input string BrokerLabel = "MyBroker";
 input int FlushIntervalMs = 250;
@@ -109,7 +110,7 @@ void SendConnectorHeartbeat()
    string resultHeaders;
    string headers = "Content-Type: application/json\r\nAuthorization: Bearer " + BridgeToken + "\r\n";
    ResetLastError();
-   int status = WebRequest("POST", "http://127.0.0.1:3000/api/connectors/heartbeat",
+   int status = WebRequest("POST", HeartbeatUrl,
       headers, RequestTimeoutMs, data, result, resultHeaders);
    if(status != 200 && status != -1)
       Print("Kelnix connector heartbeat returned HTTP ", status, ".");
