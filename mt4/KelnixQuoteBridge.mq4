@@ -123,7 +123,7 @@ void OnTimer()
    int sendCount = BufferCount;
    if(sendCount > BatchSize) sendCount = BatchSize;
    string broker = SafeJsonLabel(BrokerLabel);
-   string body = "{\"broker\":\"" + broker + "\",\"quotes\":[";
+   string body = "{\"adapterId\":\"mt4-bridge\",\"broker\":\"" + broker + "\",\"quotes\":[";
    for(int i = 0; i < sendCount; i++)
    {
       int index = (BufferHead + i) % BUFFER_CAPACITY;
