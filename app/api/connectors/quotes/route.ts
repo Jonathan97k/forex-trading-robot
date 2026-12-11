@@ -54,9 +54,9 @@ export async function POST(request: NextRequest) {
     quoteType: "bid_ask" as const,
   };
 
-  upsertBridgeQuote(quote);
   try {
     await appendMarketTick(quote);
+    upsertBridgeQuote(quote);
   } catch {
     return NextResponse.json({
       accepted: false,
