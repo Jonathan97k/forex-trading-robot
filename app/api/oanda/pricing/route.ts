@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { upsertBridgeQuote } from "@/lib/bridge-store";
+import { appendMarketTick } from "@/lib/tick-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,11 +78,15 @@ export async function GET() {
       status: item.status ?? "unknown",
     })).filter((item) => item.status === "tradeable" && Number.isFinite(item.bid) && Number.isFinite(item.ask));
 
-    prices.forEach((price) => upsertBridgeQuote({
-      broker: "OANDA", symbol: price.instrument, pair: price.pair,
-      bid: price.bid, ask: price.ask,
-      brokerTimeMs: Number.isFinite(Date.parse(price.time)) ? Date.parse(price.time) : null,
-      receivedAtMs, quoteType: "bid_ask",
+    await Promise.all(prices.map(async (price) => {
+      const quote = {
+        broker: "OANDA", symbol: price.instrument, pair: price.pair,
+        bid: price.bid, ask: price.ask,
+        brokerTimeMs: Number.isFinite(Date.parse(price.time)) ? Date.parse(price.time) : null,
+        receivedAtMs, quoteType: "bid_ask" as const,
+      };
+      upsertBridgeQuote(quote);
+      await appendMarketTick(quote);
     }));
 
     return NextResponse.json({
