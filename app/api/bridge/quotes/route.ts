@@ -1,27 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBridgeQuotes, upsertBridgeQuote } from "@/lib/bridge-store";
 import { appendMarketTick } from "@/lib/tick-history";
+import { resolveInstrumentSymbol } from "@/lib/connectors/symbol-mapping";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const SYMBOLS: Record<string, string> = {
-  EURUSD: "EUR/USD", GBPUSD: "GBP/USD", USDJPY: "USD/JPY",
-  AUDUSD: "AUD/USD", USDCAD: "USD/CAD", USDCHF: "USD/CHF",
-  NZDUSD: "NZD/USD", EURGBP: "EUR/GBP", EURJPY: "EUR/JPY",
-  GBPJPY: "GBP/JPY", XAUUSD: "XAU/USD", XAGUSD: "XAG/USD",
-};
-
-function normalizeSymbol(value: string): string {
-  const normalized = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const known = Object.keys(SYMBOLS).sort((a, b) => b.length - a.length)
-    .find((symbol) => normalized === symbol || normalized.startsWith(symbol) || normalized.endsWith(symbol));
-  if (known) return SYMBOLS[known];
-  if (/^[A-Z]{6}$/.test(normalized)) return normalized.slice(0, 3) + "/" + normalized.slice(3);
-  // Preserve other broker instruments (indices, metals, energies, crypto, CFDs).
-  // Cross-broker symbol aliases should be mapped explicitly by the adapter.
-  return normalized.length > 0 && normalized.length <= 30 ? normalized : "";
-}
 
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -43,7 +26,7 @@ export async function POST(request: NextRequest) {
 
   const broker = String(body.broker ?? "").trim().slice(0, 40);
   const symbol = String(body.symbol ?? "").trim().slice(0, 30);
-  const pair = normalizeSymbol(symbol);
+  const pair = resolveInstrumentSymbol({ symbol, broker });
   const bid = Number(body.bid), ask = Number(body.ask), brokerTimeMs = Number(body.brokerTimeMs);
   if (!broker || !/^[a-zA-Z0-9 _.-]+$/.test(broker) || !pair ||
       !Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask < bid) {
