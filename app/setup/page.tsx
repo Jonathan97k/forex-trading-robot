@@ -14,7 +14,8 @@ type SetupReport = {
 
 const secretLabels: Record<string, string> = {
   mt4Mt5Bridge: "MT4 / MT5 bridge token",
-  aiAgent: "AI agent token",
+  aiAgent: "External AI agent token",
+  aiChat: "Built-in AI assistant model",
   genericIngestion: "Generic / cTrader ingestion token",
   oanda: "OANDA account credentials",
   ctrader: "cTrader application credentials",
@@ -50,7 +51,7 @@ export default function SetupPage() {
   return <main className="control-shell">
     <nav className="control-nav">
       <Link href="/" className="control-brand"><span className="brand-mark">K</span> KELNIX <span>MARKET INTELLIGENCE</span></Link>
-      <div className="control-links"><Link href="/">Overview</Link><Link href="/connectors">Broker connections</Link><Link href="/install">Installation guide</Link><Link href="/connectors/health">Connection health</Link></div>
+      <div className="control-links"><Link href="/">Overview</Link><Link href="/connectors">Broker connections</Link><Link href="/assistant">AI assistant</Link><Link href="/install">Installation guide</Link><Link href="/connectors/health">Connection health</Link></div>
     </nav>
     <header className="control-hero">
       <div><p className="control-kicker">FIRST-RUN CONFIGURATION / DIAGNOSTICS</p><h1>Setup wizard</h1>
