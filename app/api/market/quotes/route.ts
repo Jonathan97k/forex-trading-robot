@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
 
   const receivedAtMs = Date.now();
   const observation = {
-    broker: "Deriv", symbol, pair, bid: quote, ask: quote,
+    broker: "Deriv", adapterId: "deriv-public", symbol, pair, bid: quote, ask: quote,
     brokerTimeMs: Number.isFinite(providerTimeMs) && providerTimeMs > 0 ? providerTimeMs : null,
     receivedAtMs, quoteType: "indicative" as const,
   };
