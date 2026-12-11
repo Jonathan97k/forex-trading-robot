@@ -9,6 +9,7 @@ no order-placement code.
 from __future__ import annotations
 
 import json
+from collections import deque
 import logging
 import os
 from typing import Any
@@ -56,8 +57,10 @@ SYMBOL_NAMES = {
 }
 INGEST_URL = os.getenv(
     "CONNECTOR_INGEST_URL",
-    "http://127.0.0.1:3000/api/connectors/quotes",
+    "http://127.0.0.1:3000/api/connectors/quotes/batch",
 ).strip()
+QUEUE_LIMIT = 10000
+BATCH_SIZE = 100
 INGEST_TOKEN = os.getenv("CONNECTOR_INGEST_TOKEN", "").strip()
 
 if ENVIRONMENT not in {"demo", "live"}:
@@ -75,8 +78,12 @@ state: dict[str, Any] = {
     "pending_symbols": {},
     "symbols": {},
     "heartbeat": None,
+    "flush_loop": None,
+    "flush_inflight": False,
+    "queue_dropped": 0,
     "authorized": False,
 }
+quote_queue: deque[dict[str, Any]] = deque()
 
 
 def obtain_access_token() -> str:
@@ -108,14 +115,11 @@ HOST = (
 client = Client(HOST, EndPoints.PROTOBUF_PORT, TcpProtocol)
 
 
-def post_quote(symbol: str, bid: float, ask: float, broker_time_ms: int | None) -> None:
+def post_batch(quotes: list[dict[str, Any]]) -> bool:
     body = json.dumps({
         "adapterId": ADAPTER_ID,
         "broker": BROKER_LABEL,
-        "symbol": symbol,
-        "bid": bid,
-        "ask": ask,
-        "brokerTimeMs": broker_time_ms,
+        "quotes": quotes,
     }).encode("utf-8")
     request = Request(
         INGEST_URL,
@@ -128,10 +132,55 @@ def post_quote(symbol: str, bid: float, ask: float, broker_time_ms: int | None) 
     )
     try:
         with urlopen(request, timeout=8) as response:
-            if response.status < 200 or response.status >= 300:
-                log.warning("Kelnix ingestion returned HTTP %s for %s", response.status, symbol)
+            if 200 <= response.status < 300:
+                return True
+            log.warning("Kelnix batch ingestion returned HTTP %s.", response.status)
     except (HTTPError, URLError, TimeoutError, OSError) as exc:
-        log.warning("Could not forward %s quote to Kelnix: %s", symbol, exc)
+        log.warning("Could not forward cTrader quote batch to Kelnix: %s", exc)
+    return False
+
+
+def restore_batch(batch: list[dict[str, Any]]) -> None:
+    for quote in reversed(batch):
+        if len(quote_queue) >= QUEUE_LIMIT:
+            quote_queue.pop()
+            state["queue_dropped"] += 1
+        quote_queue.appendleft(quote)
+
+
+def flush_quote_batch() -> None:
+    if state["flush_inflight"] or not quote_queue:
+        return
+    batch = [quote_queue.popleft() for _ in range(min(BATCH_SIZE, len(quote_queue)))]
+    state["flush_inflight"] = True
+    deferred = deferToThread(post_batch, batch)
+
+    def completed(success: bool) -> bool:
+        state["flush_inflight"] = False
+        if not success:
+            restore_batch(batch)
+        return success
+
+    def failed(failure: Any) -> None:
+        state["flush_inflight"] = False
+        restore_batch(batch)
+        log.error("cTrader batch forwarding failed: %s", failure)
+
+    deferred.addCallbacks(completed, failed)
+
+
+def enqueue_quote(symbol: str, bid: float, ask: float, broker_time_ms: int | None) -> None:
+    if len(quote_queue) >= QUEUE_LIMIT:
+        quote_queue.popleft()
+        state["queue_dropped"] += 1
+        if state["queue_dropped"] == 1 or state["queue_dropped"] % 100 == 0:
+            log.warning("cTrader adapter queue overflow; dropped %d oldest observations.", state["queue_dropped"])
+    quote_queue.append({
+        "symbol": symbol,
+        "bid": bid,
+        "ask": ask,
+        "brokerTimeMs": broker_time_ms,
+    })
 
 
 def authorize_account(account_id: int) -> None:
@@ -222,6 +271,9 @@ def on_message_received(_client: Client, message: Any) -> None:
             if state["heartbeat"] is None:
                 state["heartbeat"] = task.LoopingCall(send_heartbeat)
                 state["heartbeat"].start(8, now=False)
+            if state["flush_loop"] is None:
+                state["flush_loop"] = task.LoopingCall(flush_quote_batch)
+                state["flush_loop"].start(0.25, now=False)
             return
 
         if message.payloadType == ProtoOAErrorRes().payloadType:
@@ -294,9 +346,13 @@ def on_message_received(_client: Client, message: Any) -> None:
                 log.warning("Ignored crossed cTrader quote for %s.", symbol_info["name"])
                 return
             timestamp = int(getattr(event, "timestamp", 0) or 0) or None
-            # Spotware spot timestamps are Unix milliseconds.
-            broker_time_ms = timestamp or None
-            deferToThread(post_quote, symbol_info["name"], bid, ask, broker_time_ms)
+            # Spotware documents a Unix timestamp; accept either seconds or
+            # milliseconds because the field documentation does not specify units.
+            broker_time_ms = (
+                timestamp if timestamp and timestamp > 10**12
+                else timestamp * 1000 if timestamp else None
+            )
+            enqueue_quote(symbol_info["name"], bid, ask, broker_time_ms)
             return
     except Exception:
         log.exception("Failed to process cTrader message.")
