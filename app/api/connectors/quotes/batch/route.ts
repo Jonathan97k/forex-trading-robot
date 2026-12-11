@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       accepted: 0,
       rejected,
-      error: "Batch could not be fully persisted. Check TICK_DATA_DIR and disk permissions; retrying may resend already-written observations.",
+      error: "Batch could not be fully persisted. Check PostgreSQL connectivity or local storage permissions before retrying.",
     }, { status: 507 });
   }
 
