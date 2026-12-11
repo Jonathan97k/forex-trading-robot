@@ -81,7 +81,7 @@ export async function GET() {
       broker: "OANDA", symbol: price.instrument, pair: price.pair,
       bid: price.bid, ask: price.ask,
       brokerTimeMs: Number.isFinite(Date.parse(price.time)) ? Date.parse(price.time) : null,
-      receivedAtMs,
+      receivedAtMs, quoteType: "bid_ask",
     }));
 
     return NextResponse.json({
