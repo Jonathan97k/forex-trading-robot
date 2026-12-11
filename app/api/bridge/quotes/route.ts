@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBridgeQuotes, upsertBridgeQuote } from "@/lib/bridge-store";
+import { upsertBridgeQuote } from "@/lib/bridge-store";
+import { readLatestMarketQuotes } from "@/lib/tick-history";
 import { appendMarketTick } from "@/lib/tick-history";
 import { resolveInstrumentSymbol } from "@/lib/connectors/symbol-mapping";
 
@@ -49,7 +50,10 @@ export async function POST(request: NextRequest) {
 
 export async function GET() {
   const now = Date.now();
-  const latest = getBridgeQuotes().map((quote) => ({
+  let stored;
+  try { stored = await readLatestMarketQuotes(); }
+  catch { return NextResponse.json({ error: "Market storage unavailable." }, { status: 503 }); }
+  const latest = stored.map((quote) => ({
     ...quote, ageMs: Math.max(0, now - quote.receivedAtMs),
     fresh: now - quote.receivedAtMs <= 5000,
   }));
