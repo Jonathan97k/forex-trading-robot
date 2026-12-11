@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { upsertBridgeQuote } from "@/lib/bridge-store";
-import { appendMarketTick } from "@/lib/tick-history";
+import { appendMarketTicks } from "@/lib/tick-history";
 import { resolveInstrumentSymbol } from "@/lib/connectors/symbol-mapping";
 
 export const runtime = "nodejs";
@@ -63,20 +63,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    for (const item of accepted) {
-      const quote = {
-        broker,
-        symbol: item.symbol,
-        pair: item.instrument,
-        bid: item.bid,
-        ask: item.ask,
-        brokerTimeMs: item.brokerTimeMs,
-        receivedAtMs,
-        quoteType: "bid_ask" as const,
-      };
-      upsertBridgeQuote(quote);
-      await appendMarketTick(quote);
-    }
+    const persistedQuotes = accepted.map((item) => ({
+      broker, adapterId, symbol: item.symbol, pair: item.instrument,
+      bid: item.bid, ask: item.ask, brokerTimeMs: item.brokerTimeMs,
+      receivedAtMs, quoteType: "bid_ask" as const,
+    }));
+    await appendMarketTicks(persistedQuotes);
+    for (const quote of persistedQuotes) upsertBridgeQuote(quote);
   } catch {
     return NextResponse.json({
       accepted: 0,
