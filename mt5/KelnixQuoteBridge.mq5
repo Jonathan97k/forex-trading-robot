@@ -96,7 +96,8 @@ void OnTimer()
 {
    if(BufferCount <= 0) return;
 
-   int sendCount = MathMin(BufferCount, BatchSize);
+   int sendCount = BufferCount;
+   if(sendCount > BatchSize) sendCount = BatchSize;
    string broker = SafeJsonLabel(BrokerLabel);
    string body = "{\"broker\":\"" + broker + "\",\"quotes\":[";
    for(int i = 0; i < sendCount; i++)
