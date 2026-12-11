@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type Connector = {
@@ -50,7 +50,7 @@ export default function ConnectorsPage() {
           <h1>Broker connections</h1>
           <p>Bring multiple brokers into one normalized market-data workspace. Choose a connection method, follow its setup instructions, then verify incoming quotes and heartbeats.</p>
         </div>
-        <div className="control-summary"><strong>{CONNECTORS.filter((item) => item.status === "available").length}</strong><span>implemented adapter types</span><small>Not all are account-authenticated or live-tested yet.</small></div>
+        <div className="control-summary"><strong>{catalog.filter((item) => item.status === "available").length}</strong><span>implemented adapter types</span><small>Not all are account-authenticated or live-tested yet.</small></div>
       </header>
 
       <section className="control-callout"><strong>Before connecting</strong><span>Use demo accounts first. “Adapter available” means code exists; it does not mean your broker account is connected. No orders are placed by this platform.</span></section>
