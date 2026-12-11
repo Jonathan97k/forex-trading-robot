@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Forex Arbitrage Scanner",
-  description: "Live read-only forex price comparison across Deriv and OANDA practice feeds.",
+  title: "Kelnix Market Intelligence",
+  description: "Multi-broker read-only market data, connector health and AI research platform.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -88,6 +88,12 @@ export default function Home() {
           const symbol = tick.symbol || data.echo_req?.ticks;
           const pair = SYMBOL_TO_PAIR[symbol];
           if (!pair) return;
+          if (Number.isFinite(Number(tick.quote))) {
+            void fetch("/api/market/quotes", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ symbol, quote: Number(tick.quote), providerTimeMs: (Number(tick.epoch) || 0) * 1000 }),
+            }).catch(() => undefined);
+          }
           const hasBidAsk = Number.isFinite(tick.bid) && Number.isFinite(tick.ask);
           const quote = Number(tick.quote);
           setDerivQuotes((current) => ({
@@ -228,6 +234,11 @@ export default function Home() {
           <span>EDGE<span className="brand-muted">WATCH</span></span>
         </a>
         <div className="topbar-right">
+          <a className="topbar-link" href="/connectors">BROKERS</a>
+          <a className="topbar-link" href="/assistant">AI ASSISTANT</a>
+          <a className="topbar-link" href="/install">INSTALL</a>\n          <a className="topbar-link" href="/setup">SETUP</a>
+          <a className="topbar-link" href="/connectors/health">HEALTH</a>
+          <a className="topbar-link" href="/bridge">QUOTES</a>
           <span className="mode-pill"><span className="pulse-dot" /> READ-ONLY MONITOR</span>
           <span className="utc-clock">LIVE MARKET DATA</span>
         </div>
@@ -351,7 +362,7 @@ export default function Home() {
         <div className="setup-warning"><span>SECURITY</span> Never paste your API token into this dashboard, a public repository, or chat. Add it only in Vercel Environment Variables.</div>
       </section>
 
-      <footer className="footer"><span>EDGEWATCH <b>·</b> FOREX MARKET DATA LAB</span><span>READ-ONLY BUILD 0.1 <b>·</b> NOT AN EXECUTION PLATFORM</span></footer>
+      <footer className="footer"><span>KELNIX <b>·</b> MULTI-BROKER MARKET DATA</span><span>READ-ONLY BUILD 0.1 <b>·</b> NOT AN EXECUTION PLATFORM</span></footer>
     </main>
   );
 }
