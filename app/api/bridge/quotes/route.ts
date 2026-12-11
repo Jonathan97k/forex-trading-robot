@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 
   const receivedAtMs = Date.now();
   const quote = {
-    broker, symbol, pair, bid, ask,
+    broker, adapterId: "mt-bridge", symbol, pair, bid, ask,
     brokerTimeMs: Number.isFinite(brokerTimeMs) && brokerTimeMs > 0 ? brokerTimeMs : null,
     receivedAtMs, quoteType: "bid_ask" as const,
   };
