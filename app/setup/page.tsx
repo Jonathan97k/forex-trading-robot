@@ -16,6 +16,7 @@ const secretLabels: Record<string, string> = {
   mt4Mt5Bridge: "MT4 / MT5 bridge token",
   aiAgent: "External AI agent token",
   geminiAgent: "Gemini System Agent",
+  assistantRepairEnabled: "Safe database repair permission",
   genericIngestion: "Generic / cTrader ingestion token",
   oanda: "OANDA account credentials",
   ctrader: "cTrader application credentials",
