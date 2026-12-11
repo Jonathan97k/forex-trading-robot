@@ -80,7 +80,7 @@ export async function GET() {
 
     await Promise.all(prices.map(async (price) => {
       const quote = {
-        broker: "OANDA", symbol: price.instrument, pair: price.pair,
+        broker: "OANDA", adapterId: "oanda-rest", symbol: price.instrument, pair: price.pair,
         bid: price.bid, ask: price.ask,
         brokerTimeMs: Number.isFinite(Date.parse(price.time)) ? Date.parse(price.time) : null,
         receivedAtMs, quoteType: "bid_ask" as const,
