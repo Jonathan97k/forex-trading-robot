@@ -86,7 +86,7 @@ The intended connector model is extensible:
 - MT5 Expert Advisor adapter for brokers that provide MT5 but no public developer API.
 - Future adapters can implement the same normalized quote contract: broker, symbol, bid, ask, broker timestamp. Broker-specific symbol aliases and contract specifications should be configured per adapter; never assume identical symbols imply identical contract terms.
 
-The current bridge recognizes common FX pairs and XAUUSD/XAGUSD. It normalizes common symbol prefixes/suffixes, but unusual broker symbols need an explicit mapping before use. The latest-quote cache is process-local. Historical observations are appended to the local JSONL journal described above, but this is not yet a high-throughput historical database or a durable multi-instance service.
+The bridge normalizes common FX pairs and recognizes common symbol prefixes/suffixes. It also preserves other terminal instruments (indices, metals, energies, crypto and CFDs) using a sanitized symbol label. Different broker aliases for the same underlying instrument still need an explicit per-adapter mapping; identical labels do not guarantee identical contract specifications. The latest-quote cache is process-local. Historical observations are appended to the local JSONL journal described above, but this is not yet a high-throughput historical database or a durable multi-instance service.
 
 ## Universal broker connector framework
 
