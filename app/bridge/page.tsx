@@ -39,7 +39,7 @@ export default function BridgeMonitorPage() {
 
   return (
     <main style={{ maxWidth: 1050, margin: "40px auto", padding: 24, color: "#edf3f8", fontFamily: "Arial, sans-serif" }}>
-      <a href="/" style={{ color: "#32d49a" }}>← Back to scanner</a>
+      <nav style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}><div style={{ display: "flex", gap: 16 }}><a href="/" style={{ color: "#32d49a" }}>← Overview</a><a href="/connectors" style={{ color: "#32d49a" }}>Broker connections</a><a href="/install" style={{ color: "#32d49a" }}>Installation guide</a></div><a href="/connectors/health" style={{ color: "#32d49a" }}>Connection health →</a></nav>
       <h1 style={{ marginBottom: 8 }}>Multi-broker quote monitor</h1>
       <p style={{ color: "#91a1b1" }}>Read-only market observations received from all connected broker adapters.</p>
       {error && <p role="alert" style={{ color: "#ff9b8e" }}>{error}</p>}
