@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
   const now = Date.now();
   const quotes = getBridgeQuotes().map((quote) => ({
     ...quote,
+    quoteType: quote.quoteType ?? "bid_ask",
     ageMs: Math.max(0, now - quote.receivedAtMs),
     fresh: now - quote.receivedAtMs <= 5000,
   }));
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     safety: {
       mode: "read-only",
       executionEnabled: false,
-      warning: "Observed quotes are not proof of executable arbitrage. Validate feed timestamps, quote age, costs, liquidity and fills independently.",
+      warning: "Deriv public ticks are indicative and excluded from executable comparisons. Observed quotes are not proof of executable arbitrage. Validate feed timestamps, quote age, costs, liquidity and fills independently.",
     },
   }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }
