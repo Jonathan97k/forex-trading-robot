@@ -10,7 +10,7 @@ A read-only forex market-data research dashboard. It currently compares Deriv pu
 - MT5 quote bridge: an Expert Advisor forwards broker bid/ask observations to the scanner.
 - Separate live bridge monitor at `/bridge`.
 - Bid/ask comparison, estimated costs and an opportunity log for the existing Deriv/OANDA comparison.
-- Append-only local tick history for MT4/MT5 and OANDA observations.
+- Append-only local observation history for Deriv, OANDA and MT4/MT5 feeds.
 - Authenticated historical tick query for AI research tools.
 - Read-only by design: no order placement or real-money execution.
 
@@ -57,7 +57,7 @@ The broker terminal is used only as a quote adapter. The main scanner and dashbo
 5. In the terminal, open Tools → Options → Expert Advisors and enable **Allow WebRequest for listed URL**. Add the scanner origin, e.g. `http://127.0.0.1:3000`.
 6. Open `/bridge` and confirm that quotes arrive and remain fresh.
 
-Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each broker/account. If MT4/MT5 runs on another computer, replace 127.0.0.1 with the scanner computer's private LAN address and allow that origin in the terminal. The scanner must be reachable from that computer.
+The current EA uses a timer and sends one quote snapshot per configured interval (default one second); it is not yet a lossless every-tick capture adapter. HTTP requests are synchronous in the terminal. Treat this bridge as a low-rate research collector until a buffered batch transport is implemented. Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each broker/account. If MT4/MT5 runs on another computer, replace 127.0.0.1 with the scanner computer's private LAN address and allow that origin in the terminal. The scanner must be reachable from that computer.
 
 ### Bridge endpoint
 
@@ -85,7 +85,7 @@ The intended connector model is extensible:
 - MT5 Expert Advisor adapter for brokers that provide MT5 but no public developer API.
 - Future adapters can implement the same normalized quote contract: broker, symbol, bid, ask, broker timestamp. Broker-specific symbol aliases and contract specifications should be configured per adapter; never assume identical symbols imply identical contract terms.
 
-The current bridge recognizes common FX pairs and XAUUSD/XAGUSD. It normalizes common symbol prefixes/suffixes, but unusual broker symbols need an explicit mapping before use. The current bridge keeps only the latest quote per broker/instrument in process memory. It is not yet a historical tick database or a durable multi-instance service.
+The current bridge recognizes common FX pairs and XAUUSD/XAGUSD. It normalizes common symbol prefixes/suffixes, but unusual broker symbols need an explicit mapping before use. The latest-quote cache is process-local. Historical observations are appended to the local JSONL journal described above, but this is not yet a high-throughput historical database or a durable multi-instance service.
 
 ## AI agent integration (read-only)
 
