@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { upsertBridgeQuote } from "@/lib/bridge-store";
 import { appendMarketTick } from "@/lib/tick-history";
+import { resolveInstrumentSymbol } from "@/lib/connectors/symbol-mapping";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,14 +13,7 @@ function safeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
-function normalizeInstrument(value: string): string {
-  const clean = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!clean || clean.length > 30) return "";
-  // Standard six-character FX symbols become the same canonical form used
-  // by the existing analysis engine. Other instruments retain a safe label.
-  if (/^[A-Z]{6}$/.test(clean)) return clean.slice(0, 3) + "/" + clean.slice(3);
-  return clean;
-}
+
 
 export async function POST(request: NextRequest) {
   const expected = process.env.CONNECTOR_INGEST_TOKEN;
@@ -35,7 +29,7 @@ export async function POST(request: NextRequest) {
   const adapterId = String(body.adapterId ?? "").trim().slice(0, 60);
   const broker = String(body.broker ?? "").trim().slice(0, 60);
   const symbol = String(body.symbol ?? "").trim().slice(0, 30);
-  const instrument = normalizeInstrument(symbol);
+  const instrument = resolveInstrumentSymbol({ symbol, broker, adapterId });
   const bid = Number(body.bid);
   const ask = Number(body.ask);
   const rawBrokerTime = body.brokerTimeMs == null ? null : Number(body.brokerTimeMs);
