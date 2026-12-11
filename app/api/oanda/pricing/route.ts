@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { upsertBridgeQuote } from "@/lib/bridge-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,6 +65,7 @@ export async function GET() {
     }
 
     const payload = await response.json() as { prices?: OandaPrice[] };
+    const receivedAtMs = Date.now();
     const prices = (payload.prices ?? []).map((item) => ({
       pair: item.instrument.replace("_", "/"),
       instrument: item.instrument,
@@ -75,11 +77,18 @@ export async function GET() {
       status: item.status ?? "unknown",
     })).filter((item) => item.status === "tradeable" && Number.isFinite(item.bid) && Number.isFinite(item.ask));
 
+    prices.forEach((price) => upsertBridgeQuote({
+      broker: "OANDA", symbol: price.instrument, pair: price.pair,
+      bid: price.bid, ask: price.ask,
+      brokerTimeMs: Number.isFinite(Date.parse(price.time)) ? Date.parse(price.time) : null,
+      receivedAtMs,
+    }));
+
     return NextResponse.json({
       configured: true,
       provider: "OANDA",
       environment,
-      receivedAt: new Date().toISOString(),
+      receivedAt: new Date(receivedAtMs).toISOString(),
       prices,
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
