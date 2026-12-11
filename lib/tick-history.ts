@@ -25,6 +25,16 @@ export async function appendMarketTick(quote: BridgeQuote): Promise<void> {
   };
   const target = historyPath();
   const operation = writeQueue.then(async () => {
+    // Avoid counting repeated polling responses as independent provider ticks.
+    if (quote.brokerTimeMs !== null) {
+      const key = `${quote.broker.toLowerCase()}:${quote.pair}`;
+      const signature = `${quote.brokerTimeMs}|${quote.bid}|${quote.ask}|${quote.quoteType ?? "bid_ask"}`;
+      if (lastPersistedSignature.get(key) === signature) return;
+      await mkdir(path.dirname(target), { recursive: true });
+      await appendFile(target, JSON.stringify(record) + "\n", { encoding: "utf8", mode: 0o600 });
+      lastPersistedSignature.set(key, signature);
+      return;
+    }
     await mkdir(path.dirname(target), { recursive: true });
     await appendFile(target, JSON.stringify(record) + "\n", { encoding: "utf8", mode: 0o600 });
   });
