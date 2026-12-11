@@ -41,9 +41,9 @@ const manifests: ConnectorManifest[] = [
     id: "ctrader-open-api",
     name: "cTrader Open API",
     kind: "ctrader",
-    status: "planned",
-    description: "Dedicated adapter for cTrader brokers using the official Open API.",
-    requirements: ["cTrader application registration", "Broker/account authorization"],
+    status: "available",
+    description: "Local Python sidecar using Spotware's official OpenApiPy SDK; read-only spot subscriptions forwarded to Kelnix.",
+    requirements: ["Approved cTrader Open API application", "Accounts-only OAuth access token", "cTrader account ID", "Python 3.10+ and ctrader-open-api package"],
   },
   {
     id: "fix-session",
