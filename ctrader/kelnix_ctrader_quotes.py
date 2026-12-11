@@ -12,6 +12,7 @@ import json
 from collections import deque
 import logging
 import os
+import time
 from typing import Any
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
@@ -81,6 +82,7 @@ state: dict[str, Any] = {
     "flush_loop": None,
     "flush_inflight": False,
     "queue_dropped": 0,
+    "retry_not_before": 0.0,
     "authorized": False,
 }
 quote_queue: deque[dict[str, Any]] = deque()
@@ -149,7 +151,7 @@ def restore_batch(batch: list[dict[str, Any]]) -> None:
 
 
 def flush_quote_batch() -> None:
-    if state["flush_inflight"] or not quote_queue:
+    if state["flush_inflight"] or not quote_queue or time.monotonic() < state["retry_not_before"]:
         return
     batch = [quote_queue.popleft() for _ in range(min(BATCH_SIZE, len(quote_queue)))]
     state["flush_inflight"] = True
@@ -158,11 +160,15 @@ def flush_quote_batch() -> None:
     def completed(success: bool) -> bool:
         state["flush_inflight"] = False
         if not success:
+            state["retry_not_before"] = time.monotonic() + 2.0
             restore_batch(batch)
+        else:
+            state["retry_not_before"] = 0.0
         return success
 
     def failed(failure: Any) -> None:
         state["flush_inflight"] = False
+        state["retry_not_before"] = time.monotonic() + 2.0
         restore_batch(batch)
         log.error("cTrader batch forwarding failed: %s", failure)
 
