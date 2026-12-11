@@ -56,7 +56,12 @@ export async function POST(request: NextRequest) {
 
   const broker = String(body.broker ?? "").trim().slice(0, 40);
   const symbol = String(body.symbol ?? "").trim().slice(0, 30);
-  const pair = SYMBOLS[normalizeSymbol(symbol)];
+  const normalized = normalizeSymbol(symbol);
+  const exactPair = SYMBOLS[normalized];
+  const suffixPair = exactPair ?? Object.keys(SYMBOLS)
+    .sort((a, b) => b.length - a.length)
+    .find((known) => normalized.startsWith(known) || normalized.endsWith(known));
+  const pair = exactPair ?? (suffixPair ? SYMBOLS[suffixPair] : undefined);
   const bid = Number(body.bid);
   const ask = Number(body.ask);
   const brokerTimeMs = Number(body.brokerTimeMs);
