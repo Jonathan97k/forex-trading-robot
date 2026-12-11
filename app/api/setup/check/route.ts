@@ -42,6 +42,6 @@ export async function GET() {
     database,
     storage: databaseUrl ? "postgresql" : "local-jsonl",
     secrets: configured,
-    safety: { valuesExposed: false, mode: "read-only", executionEnabled: false },
+    safety: { valuesExposed: false, mode: "controlled-agent", arbitraryCodeExecution: false, tradingEnabled: false, repairEnabled: process.env.ASSISTANT_REPAIR_ENABLED === "true" },
   }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }
