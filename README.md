@@ -196,7 +196,7 @@ The scanner exposes a small authenticated REST interface for an external AI agen
 4. Available endpoints:
    - `GET /api/agent/market-snapshot` — latest broker quotes, quote ages, freshness and explicit read-only safety metadata.
    - `GET /api/agent/analyze?maxAgeMs=5000` — pairwise bid/ask comparisons across all currently fresh executable bid/ask sources (OANDA and MT4/MT5). Indicative Deriv public ticks are deliberately excluded from executable comparisons.
-   - `GET /api/agent/history?limit=1000&pair=EUR/USD` — recent persisted observations; supports `sinceMs`, `untilMs`, `broker`, `pair`, and `limit` filters.
+   - `GET /api/agent/history?limit=1000&pair=EUR/USD` — recent persisted observations; supports `sinceMs`, `untilMs`, `broker`, `pair`, `adapterId`, and `limit` filters.
    - `GET /api/agent/latency?hours=24` — observed quote inter-arrival cadence and broker-clock offset summaries by adapter/feed.
    - `GET /api/connectors/health` — persistent quote freshness and last process heartbeat by adapter and broker.
    - `GET /api/agent/research?hours=24&maxSkewMs=250` — historical nearest-time cross-broker comparisons, aligned sample counts, positive gross-difference frequency, maximum observed difference, and timestamp skew.
