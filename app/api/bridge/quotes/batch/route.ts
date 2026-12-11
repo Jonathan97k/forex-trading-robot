@@ -16,7 +16,11 @@ function normalizeSymbol(value: string): string {
   const normalized = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const known = Object.keys(SYMBOLS).sort((a, b) => b.length - a.length)
     .find((symbol) => normalized === symbol || normalized.startsWith(symbol) || normalized.endsWith(symbol));
-  return known ? SYMBOLS[known] : "";
+  if (known) return SYMBOLS[known];
+  if (/^[A-Z]{6}$/.test(normalized)) return normalized.slice(0, 3) + "/" + normalized.slice(3);
+  // Preserve other broker instruments (indices, metals, energies, crypto, CFDs).
+  // Cross-broker symbol aliases should be mapped explicitly by the adapter.
+  return normalized.length > 0 && normalized.length <= 30 ? normalized : "";
 }
 
 function safeEqual(a: string, b: string): boolean {
