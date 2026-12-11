@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeAgent } from "@/lib/agent-auth";
-import { readMarketTicks } from "@/lib/tick-history";
+import { marketStorageMode, readMarketTicks } from "@/lib/tick-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
       sinceMs, untilMs,
       broker: params.get("broker") || undefined,
       pair: params.get("pair") || undefined,
+      adapterId: params.get("adapterId") || undefined,
       limit: requestedLimit,
     });
     return NextResponse.json({
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
       generatedAtMs: now,
       count: ticks.length,
       ticks,
-      storage: "local append-only JSONL journal",
+      storage: marketStorageMode(),
       safety: { mode: "read-only", executionEnabled: false },
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
