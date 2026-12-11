@@ -16,7 +16,7 @@ function pool() {
       max: Number(process.env.DATABASE_POOL_MAX || 10),
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 8000,
-      ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : undefined,
+      ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: true } : undefined,
     });
   }
   return globals.__kelnixHeartbeatPool;
@@ -57,9 +57,10 @@ export async function recordConnectorHeartbeat(input: {
 }
 export async function readConnectorHeartbeats() {
   const db = pool();
-  if (!db) return [...local.values()].map((item) => ({
-    ...item, ageMs: Math.max(0, Date.now() - item.lastHeartbeatAtMs),
-  }));
+  if (!db) return [...local.values()].map((item) => {
+    const ageMs = Math.max(0, Date.now() - item.lastHeartbeatAtMs);
+    return { ...item, ageMs, status: ageMs <= 30000 ? "connected" : "missed" };
+  });
   const client = await db.connect();
   try {
     await ensure(client);
@@ -69,6 +70,7 @@ export async function readConnectorHeartbeats() {
     return result.rows.map((row) => ({
       ...row, lastHeartbeatAtMs: Number(row.lastHeartbeatAtMs),
       ageMs: Math.max(0, Date.now() - Number(row.lastHeartbeatAtMs)),
+      status: Date.now() - Number(row.lastHeartbeatAtMs) <= 30000 ? "connected" : "missed",
     }));
   } finally { client.release(); }
 }
