@@ -189,7 +189,7 @@ def on_message_received(_client: Client, message: Any) -> None:
                 log.error("No cTrader accounts are authorized for this cTID token.")
                 reactor.stop()
                 return
-            print("\\nAuthorized cTrader accounts:")
+            print("\nAuthorized cTrader accounts:")
             for account in accounts:
                 account_id = int(getattr(account, "ctidTraderAccountId", 0))
                 live = bool(getattr(account, "isLive", False))
