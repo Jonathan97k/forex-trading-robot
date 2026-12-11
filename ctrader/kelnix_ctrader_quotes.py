@@ -60,6 +60,10 @@ INGEST_URL = os.getenv(
     "CONNECTOR_INGEST_URL",
     "http://127.0.0.1:3000/api/connectors/quotes/batch",
 ).strip()
+HEARTBEAT_URL = os.getenv(
+    "CONNECTOR_HEARTBEAT_URL",
+    "http://127.0.0.1:3000/api/connectors/heartbeat",
+).strip()
 QUEUE_LIMIT = 10000
 BATCH_SIZE = 100
 INGEST_TOKEN = os.getenv("CONNECTOR_INGEST_TOKEN", "").strip()
@@ -221,9 +225,29 @@ def on_error(failure: Any) -> None:
     log.error("cTrader SDK error: %s", failure)
 
 
+def post_connector_heartbeat() -> None:
+    body = json.dumps({"adapterId": ADAPTER_ID, "broker": BROKER_LABEL}).encode("utf-8")
+    request = Request(
+        HEARTBEAT_URL,
+        data=body,
+        headers={
+            "Authorization": "Bearer " + INGEST_TOKEN,
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=8) as response:
+            if response.status < 200 or response.status >= 300:
+                log.warning("Kelnix heartbeat endpoint returned HTTP %s.", response.status)
+    except (HTTPError, URLError, TimeoutError, OSError) as exc:
+        log.warning("Could not send cTrader connector heartbeat: %s", exc)
+
+
 def send_heartbeat() -> None:
     if state["authorized"]:
         client.send(ProtoHeartbeatEvent()).addErrback(on_error)
+        deferToThread(post_connector_heartbeat)
 
 
 def on_message_received(_client: Client, message: Any) -> None:
