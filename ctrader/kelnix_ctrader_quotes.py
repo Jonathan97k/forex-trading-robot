@@ -24,6 +24,8 @@ from ctrader_open_api.messages.OpenApiMessages_pb2 import (
     ProtoOAApplicationAuthReq,
     ProtoOAApplicationAuthRes,
     ProtoOAErrorRes,
+    ProtoOAGetAccountListByAccessTokenReq,
+    ProtoOAGetAccountListByAccessTokenRes,
     ProtoOASymbolByIdReq,
     ProtoOASymbolByIdRes,
     ProtoOASpotEvent,
@@ -61,16 +63,16 @@ INGEST_TOKEN = os.getenv("CONNECTOR_INGEST_TOKEN", "").strip()
 
 if ENVIRONMENT not in {"demo", "live"}:
     raise SystemExit("CTRADER_ENV must be 'demo' or 'live'.")
-if not all([CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, INGEST_TOKEN, BROKER_LABEL, ACCOUNT_ID]):
+if not all([CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, INGEST_TOKEN, BROKER_LABEL]):
     raise SystemExit(
         "Set CTRADER_CLIENT_ID, CTRADER_CLIENT_SECRET, CTRADER_REDIRECT_URI, "
-        "CONNECTOR_INGEST_TOKEN, CTRADER_BROKER_LABEL and CTRADER_ACCOUNT_ID."
+        "CONNECTOR_INGEST_TOKEN and CTRADER_BROKER_LABEL."
     )
 if not SYMBOL_NAMES:
     raise SystemExit("Set CTRADER_SYMBOLS to one or more cTrader symbol names.")
 
 state: dict[str, Any] = {
-    "account_id": int(ACCOUNT_ID),
+    "account_id": int(ACCOUNT_ID) if ACCOUNT_ID else None,
     "pending_symbols": {},
     "symbols": {},
     "heartbeat": None,
@@ -133,6 +135,14 @@ def post_quote(symbol: str, bid: float, ask: float, broker_time_ms: int | None) 
         log.warning("Could not forward %s quote to Kelnix: %s", symbol, exc)
 
 
+def authorize_account(account_id: int) -> None:
+    state["account_id"] = account_id
+    request = ProtoOAAccountAuthReq()
+    request.ctidTraderAccountId = account_id
+    request.accessToken = TOKEN
+    client.send(request).addErrback(on_error)
+
+
 def subscribe_to_configured_symbols() -> None:
     request = ProtoOASymbolsListReq()
     request.ctidTraderAccountId = state["account_id"]
@@ -165,10 +175,37 @@ def send_heartbeat() -> None:
 def on_message_received(_client: Client, message: Any) -> None:
     try:
         if message.payloadType == ProtoOAApplicationAuthRes().payloadType:
-            request = ProtoOAAccountAuthReq()
-            request.ctidTraderAccountId = state["account_id"]
-            request.accessToken = TOKEN
-            client.send(request).addErrback(on_error)
+            if state["account_id"] is not None:
+                authorize_account(state["account_id"])
+            else:
+                request = ProtoOAGetAccountListByAccessTokenReq()
+                request.accessToken = TOKEN
+                client.send(request).addErrback(on_error)
+            return
+
+        if message.payloadType == ProtoOAGetAccountListByAccessTokenRes().payloadType:
+            response = Protobuf.extract(message)
+            accounts = list(getattr(response, "ctidTraderAccount", []))
+            if not accounts:
+                log.error("No cTrader accounts are authorized for this cTID token.")
+                reactor.stop()
+                return
+            print("\\nAuthorized cTrader accounts:")
+            for account in accounts:
+                account_id = int(getattr(account, "ctidTraderAccountId", 0))
+                live = bool(getattr(account, "isLive", False))
+                print(f"  {account_id} ({'live' if live else 'demo'})")
+            if len(accounts) == 1:
+                selected_id = int(getattr(accounts[0], "ctidTraderAccountId"))
+            else:
+                selected_id = int(input("Enter the cTrader account ID to connect: ").strip())
+                if selected_id not in {
+                    int(getattr(account, "ctidTraderAccountId", 0)) for account in accounts
+                }:
+                    log.error("Selected account ID is not in the authorized account list.")
+                    reactor.stop()
+                    return
+            authorize_account(selected_id)
             return
 
         if message.payloadType == ProtoOAAccountAuthRes().payloadType:
