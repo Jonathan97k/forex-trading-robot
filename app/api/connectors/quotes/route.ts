@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({
       accepted: false,
-      error: "Quote validated but history could not be persisted. Check TICK_DATA_DIR and disk permissions.",
+      error: "Quote validated but could not be persisted. Check PostgreSQL connectivity or local storage permissions.",
     }, { status: 507 });
   }
 
