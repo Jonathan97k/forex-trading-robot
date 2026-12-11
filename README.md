@@ -10,9 +10,27 @@ A read-only, multi-broker market-data collection and research platform. Kelnix n
 - `/connectors` — broker connection control center. Select an adapter to see its real setup requirements and connection steps.
 - `/install` — full Windows/Linux installation and operations guide.
 - `/setup` — first-run diagnostics for runtime, secrets presence and PostgreSQL connectivity.
+- `/assistant` — built-in read-only AI copilot for connector help, feed diagnostics and market quote analysis.
 - `/bridge` — latest normalized broker quote monitor.
 - `/connectors/health` — authenticated quote freshness and adapter heartbeat monitor.
 - `/api/connectors` — connector catalog API.
+
+
+## Built-in AI assistant
+
+Open `/assistant` to use the in-app Kelnix Market Assistant. It can explain connector setup, inspect the latest normalized bid/ask observations, identify stale or indicative quotes, discuss spreads and cross-broker quote differences, and help plan research checks. Each request includes a bounded current market snapshot from the quote store.
+
+Configure an OpenAI-compatible Chat Completions endpoint in the **server-side** `.env.local` file:
+
+```dotenv
+AI_CHAT_BASE_URL=https://api.openai.com/v1
+AI_CHAT_MODEL=your-model-name
+AI_CHAT_API_KEY=your-provider-api-key
+```
+
+The endpoint must support `POST /chat/completions`. For a local OpenAI-compatible model server, use its local base URL and omit the API key if that server does not require one. Restart Kelnix after changing the environment. The setup wizard reports whether the base URL and model are present, without revealing values.
+
+**Privacy and safety:** prompts and the current quote snapshot are sent to the AI provider configured by the administrator. Do not enter broker passwords, API keys or personal account secrets in the chat. The provider key stays server-side. The assistant is read-only: it cannot place orders, alter broker settings, or prove that an observed price difference can be executed. Keep `AI_CHAT_BASE_URL` and `AI_CHAT_MODEL` server-side; never prefix them with `NEXT_PUBLIC_`.
 
 ## Supported connection methods and current status
 
