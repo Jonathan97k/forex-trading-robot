@@ -153,6 +153,28 @@ export async function appendMarketTick(quote: BridgeQuote & { adapterId?: string
   await appendMarketTicks([quote]);
 }
 
+async function readLocalHistoryRows(): Promise<StoredMarketTick[]> {
+  let raw: string;
+  try { raw = await readFile(historyPath(), "utf8"); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  const rows: StoredMarketTick[] = [];
+  for (const line of raw.split("\n")) {
+    if (!line) continue;
+    try {
+      const row = JSON.parse(line) as StoredMarketTick;
+      rows.push({
+        ...row,
+        adapterId: row.adapterId || "legacy-feed",
+        id: row.id || `${row.broker}:${row.pair}:${row.receivedAtMs}`,
+      });
+    } catch { /* Ignore malformed or partial lines. */ }
+  }
+  return rows;
+}
+
 export async function readMarketTicks(options: {
   sinceMs?: number; untilMs?: number; broker?: string; pair?: string; adapterId?: string; limit?: number;
 } = {}): Promise<StoredMarketTick[]> {
@@ -183,22 +205,16 @@ export async function readMarketTicks(options: {
         receivedAtMs: Number(row.receivedAtMs) })) as StoredMarketTick[];
     } finally { client.release(); }
   }
-  let raw: string;
-  try { raw = await readFile(historyPath(), "utf8"); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
-  const lines = raw.split("\n");
+  const rows = await readLocalHistoryRows();
   const results: StoredMarketTick[] = [];
-  for (let i = lines.length - 1; i >= 0 && results.length < limit; i--) {
-    if (!lines[i]) continue;
-    try {
-      const tick = JSON.parse(lines[i]) as StoredMarketTick;
-      if (options.sinceMs !== undefined && tick.receivedAtMs < options.sinceMs) continue;
-      if (options.untilMs !== undefined && tick.receivedAtMs > options.untilMs) continue;
-      if (options.broker && tick.broker.toLowerCase() !== options.broker.toLowerCase()) continue;
-      if (options.pair && tick.pair.toUpperCase() !== options.pair.toUpperCase()) continue;
-      if (options.adapterId && tick.adapterId !== options.adapterId) continue;
-      results.push(tick);
-    } catch { /* Ignore malformed or partial lines. */ }
+  for (let i = rows.length - 1; i >= 0 && results.length < limit; i--) {
+    const tick = rows[i];
+    if (options.sinceMs !== undefined && tick.receivedAtMs < options.sinceMs) continue;
+    if (options.untilMs !== undefined && tick.receivedAtMs > options.untilMs) continue;
+    if (options.broker && tick.broker.toLowerCase() !== options.broker.toLowerCase()) continue;
+    if (options.pair && tick.pair.toUpperCase() !== options.pair.toUpperCase()) continue;
+    if (options.adapterId && tick.adapterId !== options.adapterId) continue;
+    results.push(tick);
   }
   return results.reverse();
 }
@@ -220,8 +236,20 @@ export async function readLatestMarketQuotes(): Promise<BridgeQuote[]> {
         receivedAtMs: Number(row.receivedAtMs) })) as BridgeQuote[];
     } finally { client.release(); }
   }
+  const history = await readLocalHistoryRows();
+  const latest = new Map<string, BridgeQuote>();
+  for (const tick of history) {
+    const key = `${tick.broker.toLowerCase()}|${tick.pair.toUpperCase()}`;
+    const previous = latest.get(key);
+    if (!previous || tick.receivedAtMs >= previous.receivedAtMs) latest.set(key, tick);
+  }
   const { getBridgeQuotes } = await import("@/lib/bridge-store");
-  return getBridgeQuotes();
+  for (const quote of getBridgeQuotes()) {
+    const key = `${quote.broker.toLowerCase()}|${quote.pair.toUpperCase()}`;
+    const previous = latest.get(key);
+    if (!previous || quote.receivedAtMs >= previous.receivedAtMs) latest.set(key, quote);
+  }
+  return [...latest.values()];
 }
 
 function healthStatus(ageMs: number): ConnectorHealth["status"] {
@@ -245,7 +273,24 @@ export async function readConnectorHealth(): Promise<ConnectorHealth[]> {
           quote_count AS "quoteCount", latest_symbol AS "latestSymbol" FROM connector_health ORDER BY broker, adapter_id`);
       records = result.rows.map((row) => ({ ...row, lastQuoteAtMs: Number(row.lastQuoteAtMs), quoteCount: Number(row.quoteCount) }));
     } finally { client.release(); }
-  } else records = [...localHealth.values()];
+  } else {
+    const fromJournal = new Map<string, { adapterId: string; broker: string; lastQuoteAtMs: number; quoteCount: number; latestSymbol: string }>();
+    for (const tick of await readLocalHistoryRows()) {
+      const key = `${tick.adapterId.toLowerCase()}|${tick.broker.toLowerCase()}`;
+      const previous = fromJournal.get(key);
+      fromJournal.set(key, {
+        adapterId: tick.adapterId, broker: tick.broker,
+        lastQuoteAtMs: Math.max(previous?.lastQuoteAtMs ?? 0, tick.receivedAtMs),
+        quoteCount: (previous?.quoteCount ?? 0) + 1,
+        latestSymbol: !previous || tick.receivedAtMs >= previous.lastQuoteAtMs ? tick.symbol : previous.latestSymbol,
+      });
+    }
+    for (const [key, value] of localHealth) {
+      const previous = fromJournal.get(key);
+      if (!previous || value.lastQuoteAtMs > previous.lastQuoteAtMs) fromJournal.set(key, value);
+    }
+    records = [...fromJournal.values()];
+  }
   return records.map((record) => {
     const ageMs = Math.max(0, now - record.lastQuoteAtMs);
     return { ...record, ageMs, status: healthStatus(ageMs) };
