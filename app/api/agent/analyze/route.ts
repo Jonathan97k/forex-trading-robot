@@ -19,7 +19,18 @@ export async function GET(request: NextRequest) {
   }
 
   const comparisons = [...grouped.entries()].flatMap(([pair, quotes]) => {
-    const results = [];
+    const results: Array<{
+      pair: string;
+      brokerA: string;
+      brokerB: string;
+      buyA_sellB: number;
+      buyB_sellA: number;
+      bestObservedGrossDifference: number;
+      direction: string;
+      ageAMs: number;
+      ageBMs: number;
+      timestampSkewMs: number;
+    }> = [];
     for (let i = 0; i < quotes.length; i++) {
       for (let j = i + 1; j < quotes.length; j++) {
         const a = quotes[i], b = quotes[j];
