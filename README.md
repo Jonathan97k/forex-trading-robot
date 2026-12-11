@@ -94,7 +94,7 @@ The scanner exposes a small authenticated REST interface for an external AI agen
 3. Give the agent the base URL and token through its secure secret manager (never paste secrets into prompts or commit them).
 4. Available endpoints:
    - `GET /api/agent/market-snapshot` — latest broker quotes, quote ages, freshness and explicit read-only safety metadata.
-   - `GET /api/agent/analyze?maxAgeMs=5000` — pairwise bid/ask comparisons across all currently fresh MT4/MT5 bridge quotes.
+   - `GET /api/agent/analyze?maxAgeMs=5000` — pairwise bid/ask comparisons across all currently fresh executable bid/ask sources (OANDA and MT4/MT5). Indicative Deriv public ticks are deliberately excluded from executable comparisons.
 5. Send `Authorization: Bearer <AI_AGENT_TOKEN>` with each request.
 
 Example:
