@@ -23,14 +23,31 @@ Open `/assistant` to use the in-app Kelnix Market Assistant. It can explain conn
 Configure an OpenAI-compatible Chat Completions endpoint in the **server-side** `.env.local` file:
 
 ```dotenv
-AI_CHAT_BASE_URL=https://api.openai.com/v1
-AI_CHAT_MODEL=your-model-name
-AI_CHAT_API_KEY=your-provider-api-key
+GEMINI_API_KEY=https://api.openai.com/v1
+GEMINI_MODEL=your-model-name
+ASSISTANT_REPAIR_ENABLED=your-provider-api-key
 ```
 
 The endpoint must support `POST /chat/completions`. For a local OpenAI-compatible model server, use its local base URL and omit the API key if that server does not require one. Restart Kelnix after changing the environment. The setup wizard reports whether the base URL and model are present, without revealing values.
 
 **Privacy and safety:** prompts and the current quote snapshot are sent to the AI provider configured by the administrator. Do not enter broker passwords, API keys or personal account secrets in the chat. The provider key stays server-side. The assistant is read-only: it cannot place orders, alter broker settings, or prove that an observed price difference can be executed. Keep `AI_CHAT_BASE_URL` and `AI_CHAT_MODEL` server-side; never prefix them with `NEXT_PUBLIC_`.
+
+
+## Gemini-powered Kelnix System Agent
+
+The in-app `/assistant` page is a task-oriented agent using Google's Gemini API function calling. It can inspect setup configuration (without revealing secrets), broker adapter health, connector heartbeats and current market quotes. It selects tools based on the task, runs approved diagnostics, and reports tool results.
+
+Server-side configuration:
+
+```dotenv
+GEMINI_API_KEY=your-google-ai-studio-api-key
+GEMINI_MODEL=gemini-2.5-flash
+ASSISTANT_REPAIR_ENABLED=false
+```
+
+The first automatic repair tool is deliberately narrow: when `ASSISTANT_REPAIR_ENABLED=true` and `DATABASE_URL` is configured, the agent can create missing Kelnix PostgreSQL tables/indexes using idempotent `CREATE ... IF NOT EXISTS` statements. It does not delete or rewrite existing rows and verifies the schema afterwards. This permission is disabled by default.
+
+For code changes, terminal settings, credentials, adapter restarts or other unsupported repairs, the agent must diagnose the issue and provide a specific repair plan rather than claim to have changed the system. It cannot run arbitrary shell commands, SQL or code, reveal secrets, or place trades. Prompts and selected diagnostic information are sent to Google's Gemini API; never paste broker credentials or API keys into the chat.
 
 ## Supported connection methods and current status
 
