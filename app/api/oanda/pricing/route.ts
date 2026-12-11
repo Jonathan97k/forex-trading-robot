@@ -85,8 +85,8 @@ export async function GET() {
         brokerTimeMs: Number.isFinite(Date.parse(price.time)) ? Date.parse(price.time) : null,
         receivedAtMs, quoteType: "bid_ask" as const,
       };
-      upsertBridgeQuote(quote);
       await appendMarketTick(quote);
+      upsertBridgeQuote(quote);
     }));
 
     return NextResponse.json({
