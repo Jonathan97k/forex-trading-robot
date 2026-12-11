@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
 
   const broker = String(body.broker ?? "").trim().slice(0, 40);
   const symbol = String(body.symbol ?? "").trim().slice(0, 30);
-  const pair = resolveInstrumentSymbol({ symbol, broker });
+  const pair = resolveInstrumentSymbol({ symbol, broker, adapterId: "mt-bridge" });
   const bid = Number(body.bid), ask = Number(body.ask), brokerTimeMs = Number(body.brokerTimeMs);
   if (!broker || !/^[a-zA-Z0-9 _.-]+$/.test(broker) || !pair ||
       !Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask < bid) {
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     await appendMarketTick(quote);
     upsertBridgeQuote(quote);
   }
-  catch { return NextResponse.json({ error: "Quote received but history could not be written. Check TICK_DATA_DIR permissions and persistent storage." }, { status: 507 }); }
+  catch { return NextResponse.json({ error: "Quote could not be persisted. Check database connectivity or local storage permissions." }, { status: 507 }); }
   return NextResponse.json({ accepted: true, pair, broker, receivedAtMs }, {
     headers: { "Cache-Control": "no-store" },
   });
