@@ -40,8 +40,10 @@ export async function POST(request: NextRequest) {
     brokerTimeMs: Number.isFinite(brokerTimeMs) && brokerTimeMs > 0 ? brokerTimeMs : null,
     receivedAtMs, quoteType: "bid_ask" as const,
   };
-  upsertBridgeQuote(quote);
-  try { await appendMarketTick(quote); }
+  try {
+    await appendMarketTick(quote);
+    upsertBridgeQuote(quote);
+  }
   catch { return NextResponse.json({ error: "Quote received but history could not be written. Check TICK_DATA_DIR permissions and persistent storage." }, { status: 507 }); }
   return NextResponse.json({ accepted: true, pair, broker, receivedAtMs }, {
     headers: { "Cache-Control": "no-store" },
