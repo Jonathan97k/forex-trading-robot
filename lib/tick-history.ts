@@ -6,9 +6,12 @@ export type HistoricalTick = BridgeQuote & { id: string };
 
 const globalHistory = globalThis as typeof globalThis & {
   __kelnixTickWrite?: Promise<void>;
+  __kelnixLastTickSignature?: Map<string, string>;
 };
 let writeQueue = globalHistory.__kelnixTickWrite ?? Promise.resolve();
 globalHistory.__kelnixTickWrite = writeQueue;
+const lastPersistedSignature = globalHistory.__kelnixLastTickSignature ?? new Map<string, string>();
+globalHistory.__kelnixLastTickSignature = lastPersistedSignature;
 
 function historyPath() {
   return path.resolve(process.env.TICK_DATA_DIR || "./data", "ticks.jsonl");
