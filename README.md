@@ -8,7 +8,8 @@ A read-only, multi-broker market-data collection and research platform. Kelnix n
 
 - `/` — market overview and the existing Deriv/OANDA comparison.
 - `/connectors` — broker connection control center. Select an adapter to see its real setup requirements and connection steps.
-- `/install` — full installation and operations guide.
+- `/install` — full Windows/Linux installation and operations guide.
+- `/setup` — first-run diagnostics for runtime, secrets presence and PostgreSQL connectivity.
 - `/bridge` — latest normalized broker quote monitor.
 - `/connectors/health` — authenticated quote freshness and adapter heartbeat monitor.
 - `/api/connectors` — connector catalog API.
@@ -307,4 +308,4 @@ npm test
 npm run build
 ```
 
-The GitHub Actions workflow runs Python syntax validation, dependency installation, TypeScript validation, unit tests and a production build.
+The GitHub Actions workflow runs on Linux and Windows and performs Python syntax validation, dependency installation, TypeScript validation, unit tests and a production build.
