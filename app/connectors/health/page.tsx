@@ -76,7 +76,7 @@ export default function ConnectorHealthPage() {
     <main style={{ maxWidth: 1100, margin: "0 auto", padding: "36px 24px", color: "var(--foreground, #e5e7eb)" }}>
       <nav style={{ display: "flex", justifyContent: "space-between", marginBottom: 30 }}>
         <Link href="/connectors" style={{ color: "inherit" }}>← Connector catalog</Link>
-        <Link href="/bridge" style={{ color: "inherit" }}>Quote monitor →</Link>
+        <div style={{ display: "flex", gap: 16 }}><Link href="/bridge" style={{ color: "inherit" }}>Quote monitor →</Link><Link href="/install" style={{ color: "inherit" }}>Installation guide →</Link></div>
       </nav>
       <header style={{ marginBottom: 24 }}>
         <p style={{ letterSpacing: ".14em", fontSize: 12, opacity: .7 }}>LIVE OPERATIONS</p>
