@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBridgeQuotes } from "@/lib/bridge-store";
+import { readLatestMarketQuotes } from "@/lib/tick-history";
 import { authorizeAgent } from "@/lib/agent-auth";
 
 export const runtime = "nodejs";
@@ -9,7 +9,10 @@ export async function GET(request: NextRequest) {
   const denied = authorizeAgent(request);
   if (denied) return denied;
   const now = Date.now();
-  const quotes = getBridgeQuotes().map((quote) => ({
+  let storedQuotes;
+  try { storedQuotes = await readLatestMarketQuotes(); }
+  catch { return NextResponse.json({ error: "Market storage is unavailable." }, { status: 503 }); }
+  const quotes = storedQuotes.map((quote) => ({
     ...quote,
     quoteType: quote.quoteType ?? "bid_ask",
     ageMs: Math.max(0, now - quote.receivedAtMs),
