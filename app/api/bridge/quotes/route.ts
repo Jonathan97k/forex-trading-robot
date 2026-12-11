@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBridgeQuotes, upsertBridgeQuote } from "@/lib/bridge-store";
+import { appendMarketTick } from "@/lib/tick-history";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,11 +47,14 @@ export async function POST(request: NextRequest) {
   }
 
   const receivedAtMs = Date.now();
-  upsertBridgeQuote({
+  const quote = {
     broker, symbol, pair, bid, ask,
     brokerTimeMs: Number.isFinite(brokerTimeMs) && brokerTimeMs > 0 ? brokerTimeMs : null,
-    receivedAtMs, quoteType: "bid_ask",
-  });
+    receivedAtMs, quoteType: "bid_ask" as const,
+  };
+  upsertBridgeQuote(quote);
+  try { await appendMarketTick(quote); }
+  catch { return NextResponse.json({ error: "Quote received but history could not be written. Check TICK_DATA_DIR permissions and persistent storage." }, { status: 507 }); }
   return NextResponse.json({ accepted: true, pair, broker, receivedAtMs }, {
     headers: { "Cache-Control": "no-store" },
   });
