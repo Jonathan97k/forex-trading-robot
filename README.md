@@ -105,14 +105,22 @@ For one local development process, Kelnix can use the JSONL fallback at `TICK_DA
 
 **Local PostgreSQL with Docker Compose:**
 
-1. Create the Compose environment file and set a strong database password:
+1. Create the Compose environment file and set a strong database password.
 
-   ```bash
-   cp .env.example .env
-   openssl rand -hex 24
+   On Windows PowerShell:
+
+   ```powershell
+   Copy-Item .env.example .env
+   $bytes = New-Object byte[] 24
+   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+   $rng.GetBytes($bytes)
+   $password = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+   $rng.Dispose()
+   $password
+   notepad .env
    ```
 
-   Put the generated value in `POSTGRES_PASSWORD` in `.env`.
+   On Linux, use `cp .env.example .env` and `openssl rand -hex 24`. Put the generated value in `POSTGRES_PASSWORD` in `.env`.
 
 2. Start PostgreSQL:
 
