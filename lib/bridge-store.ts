@@ -6,6 +6,7 @@ export type BridgeQuote = {
   ask: number;
   brokerTimeMs: number | null;
   receivedAtMs: number;
+  quoteType?: "bid_ask" | "indicative";
 };
 
 type BridgeStore = Map<string, BridgeQuote>;
