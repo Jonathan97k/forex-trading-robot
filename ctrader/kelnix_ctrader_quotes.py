@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import sys
 from typing import Any
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
