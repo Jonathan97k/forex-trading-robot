@@ -50,7 +50,7 @@ export default function ConnectorsPage() {
     <main className="control-shell">
       <nav className="control-nav">
         <Link href="/" className="control-brand"><span className="brand-mark">K</span> KELNIX <span>MARKET INTELLIGENCE</span></Link>
-        <div className="control-links"><Link href="/">Overview</Link><Link href="/bridge">Quote monitor</Link><Link href="/connectors/health">Connection health</Link><Link href="/install">Installation guide</Link></div>
+        <div className="control-links"><Link href="/">Overview</Link><Link href="/bridge">Quote monitor</Link><Link href="/connectors/health">Connection health</Link><Link href="/install">Installation guide</Link><Link href="/setup">Setup wizard</Link></div>
       </nav>
 
       <header className="control-hero">
