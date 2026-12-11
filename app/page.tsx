@@ -234,7 +234,7 @@ export default function Home() {
           <span>EDGE<span className="brand-muted">WATCH</span></span>
         </a>
         <div className="topbar-right">
-          <a className="topbar-link" href="/connectors">BROKERS</a>
+          <a className="topbar-link" href="/connectors">BROKERS</a>\n          <a className="topbar-link" href="/install">INSTALL</a>
           <a className="topbar-link" href="/connectors/health">HEALTH</a>
           <a className="topbar-link" href="/bridge">QUOTES</a>
           <span className="mode-pill"><span className="pulse-dot" /> READ-ONLY MONITOR</span>
