@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
 
   const quote = {
     broker,
+    adapterId,
     symbol,
     pair: instrument,
     bid,
