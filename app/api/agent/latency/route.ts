@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const ticks = await readMarketTicks({ sinceMs, limit: 10000 });
     const groups = new Map<string, typeof ticks>();
     for (const tick of ticks) {
-      const key = `${tick.broker}|${tick.pair}`;
+      const key = `${tick.adapterId ?? "legacy-feed"}|${tick.broker}|${tick.pair}`;
       const group = groups.get(key) ?? [];
       group.push(tick);
       groups.set(key, group);
@@ -31,6 +31,7 @@ export async function GET(request: NextRequest) {
       const offsets = group.flatMap((tick) =>
         tick.brokerTimeMs === null ? [] : [tick.receivedAtMs - tick.brokerTimeMs]);
       return {
+        adapterId: group[0].adapterId ?? "legacy-feed",
         broker: group[0].broker,
         pair: group[0].pair,
         samples: group.length,
