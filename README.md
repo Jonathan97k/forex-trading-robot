@@ -51,17 +51,18 @@ The broker terminal is used only as a quote adapter. The main scanner and dashbo
 2. In MT4, open `mt4/KelnixQuoteBridge.mq4` in MetaEditor, compile it, and attach the Expert Advisor to a chart for each symbol you want to observe.
 3. In MT5, open `mt5/KelnixQuoteBridge.mq5` in MetaEditor, compile it, and attach it to a chart for each symbol you want to observe.
 4. In the EA inputs, set:
-   - `BridgeUrl` to `http://127.0.0.1:3000/api/bridge/quotes` when terminal and scanner run on the same machine.
+   - `BridgeUrl` to `http://127.0.0.1:3000/api/bridge/quotes/batch` when terminal and scanner run on the same machine.
    - `BridgeToken` to the exact `MT4_BRIDGE_TOKEN` from `.env.local`.
    - `BrokerLabel` to a unique label, e.g. `TemplerFX-Demo`.
 5. In the terminal, open Tools → Options → Expert Advisors and enable **Allow WebRequest for listed URL**. Add the scanner origin, e.g. `http://127.0.0.1:3000`.
 6. Open `/bridge` and confirm that quotes arrive and remain fresh.
 
-The current EA uses a timer and sends one quote snapshot per configured interval (default one second); it is not yet a lossless every-tick capture adapter. HTTP requests are synchronous in the terminal. Treat this bridge as a low-rate research collector until a buffered batch transport is implemented. Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each broker/account. If MT4/MT5 runs on another computer, replace 127.0.0.1 with the scanner computer's private LAN address and allow that origin in the terminal. The scanner must be reachable from that computer.
+The current EA records each delivered `OnTick` event into a bounded 5,000-observation ring buffer and flushes batches (default 100 observations) every 250 ms to `POST /api/bridge/quotes/batch`. If the buffer fills, the oldest observations are dropped and the EA logs the drop count. This is substantially better than timer-only snapshots, but it is not guaranteed lossless tick capture: MQL event handlers are serialized and synchronous `WebRequest` calls can temporarily block tick processing. MT4 provider timestamps have only second-level precision; MT5 uses millisecond timestamps. The server timestamps receipt of each batch, so observations in one batch share a collector receive time. Compile and test each EA in MetaEditor and on a demo terminal before relying on it. Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each broker/account. If MT4/MT5 runs on another computer, replace 127.0.0.1 with the scanner computer's private LAN address and allow that origin in the terminal. The scanner must be reachable from that computer. Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each broker/account. If MT4/MT5 runs on another computer, replace 127.0.0.1 with the scanner computer's private LAN address and allow that origin in the terminal. The scanner must be reachable from that computer.
 
 ### Bridge endpoint
 
-- `POST /api/bridge/quotes`: accepts a JSON tick with `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`. Requires `Authorization: Bearer <MT4_BRIDGE_TOKEN>`.
+- `POST /api/bridge/quotes`: accepts one JSON tick with `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`. Requires `Authorization: Bearer <MT4_BRIDGE_TOKEN>`.
+- `POST /api/bridge/quotes/batch`: accepts `{ broker, quotes: [{ symbol, bid, ask, brokerTimeMs? }] }`, with 1–500 observations per request. It uses the same bridge token and validates each observation. The MT4/MT5 EAs use this endpoint.
 - `GET /api/bridge/quotes`: returns the latest quote per broker and pair, its server receive time, age and freshness flag.
 
 The latest-quote cache is held in Node.js process memory, but incoming MT4/MT5 and OANDA observations are also appended to `TICK_DATA_DIR/ticks.jsonl` (default `./data/ticks.jsonl`). The directory is created automatically. Back up this file and keep it outside Git. This lightweight journal is intended for a single local research instance; it is not a concurrent multi-instance database. Serverless/ephemeral hosting will lose it unless a persistent volume is mounted. Large-scale capture should migrate to SQLite or PostgreSQL with retention and indexing.
