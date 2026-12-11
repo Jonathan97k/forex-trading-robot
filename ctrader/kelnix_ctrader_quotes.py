@@ -24,7 +24,8 @@ from ctrader_open_api.messages.OpenApiMessages_pb2 import (
     ProtoOAApplicationAuthReq,
     ProtoOAApplicationAuthRes,
     ProtoOAErrorRes,
-    ProtoOAGetAccountListByAccessTokenReq,
+    ProtoOASymbolByIdReq,
+    ProtoOASymbolByIdRes,
     ProtoOASpotEvent,
     ProtoOASubscribeSpotsReq,
     ProtoOASymbolsListReq,
@@ -60,16 +61,17 @@ INGEST_TOKEN = os.getenv("CONNECTOR_INGEST_TOKEN", "").strip()
 
 if ENVIRONMENT not in {"demo", "live"}:
     raise SystemExit("CTRADER_ENV must be 'demo' or 'live'.")
-if not all([CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, INGEST_TOKEN, BROKER_LABEL]):
+if not all([CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, INGEST_TOKEN, BROKER_LABEL, ACCOUNT_ID]):
     raise SystemExit(
         "Set CTRADER_CLIENT_ID, CTRADER_CLIENT_SECRET, CTRADER_REDIRECT_URI, "
-        "CONNECTOR_INGEST_TOKEN and CTRADER_BROKER_LABEL."
+        "CONNECTOR_INGEST_TOKEN, CTRADER_BROKER_LABEL and CTRADER_ACCOUNT_ID."
     )
 if not SYMBOL_NAMES:
     raise SystemExit("Set CTRADER_SYMBOLS to one or more cTrader symbol names.")
 
 state: dict[str, Any] = {
-    "account_id": int(ACCOUNT_ID) if ACCOUNT_ID else None,
+    "account_id": int(ACCOUNT_ID),
+    "pending_symbols": {},
     "symbols": {},
     "heartbeat": None,
     "authorized": False,
@@ -82,7 +84,7 @@ def obtain_access_token() -> str:
         return ACCESS_TOKEN
     auth = Auth(CLIENT_ID, CLIENT_SECRET, REDIRECT_URI)
     print("\nOpen this cTrader authorization URL in your browser:\n")
-    print(auth.getAuthUri())
+    print(auth.getAuthUri(scope="accounts"))
     print("\nAfter authorizing, paste the code from the redirect URL.")
     code = input("Authorization code: ").strip()
     token_data = auth.getToken(code)
@@ -163,15 +165,10 @@ def send_heartbeat() -> None:
 def on_message_received(_client: Client, message: Any) -> None:
     try:
         if message.payloadType == ProtoOAApplicationAuthRes().payloadType:
-            if state["account_id"] is None:
-                request = ProtoOAGetAccountListByAccessTokenReq()
-                request.accessToken = TOKEN
-                client.send(request).addErrback(on_error)
-            else:
-                request = ProtoOAAccountAuthReq()
-                request.ctidTraderAccountId = state["account_id"]
-                request.accessToken = TOKEN
-                client.send(request).addErrback(on_error)
+            request = ProtoOAAccountAuthReq()
+            request.ctidTraderAccountId = state["account_id"]
+            request.accessToken = TOKEN
+            client.send(request).addErrback(on_error)
             return
 
         if message.payloadType == ProtoOAAccountAuthRes().payloadType:
@@ -190,19 +187,42 @@ def on_message_received(_client: Client, message: Any) -> None:
 
         if message.payloadType == ProtoOASymbolsListRes().payloadType:
             response = Protobuf.extract(message)
-            found: dict[int, dict[str, Any]] = {}
+            pending: dict[int, str] = {}
             for symbol in getattr(response, "symbol", []):
                 name = str(getattr(symbol, "symbolName", "")).upper()
                 symbol_id = int(getattr(symbol, "symbolId", 0))
-                digits = int(getattr(symbol, "digits", 5))
-                if name in SYMBOL_NAMES and symbol_id > 0:
-                    found[symbol_id] = {"name": name, "digits": digits}
-            state["symbols"] = found
-            missing = sorted(SYMBOL_NAMES - {v["name"] for v in found.values()})
+                normalized_name = "".join(ch for ch in name if ch.isalnum())
+                if normalized_name in SYMBOL_NAMES and symbol_id > 0:
+                    pending[symbol_id] = name
+            state["pending_symbols"] = pending
+            found_names = {
+                "".join(ch for ch in name if ch.isalnum())
+                for name in pending.values()
+            }
+            missing = sorted(SYMBOL_NAMES - found_names)
             if missing:
                 log.warning("Configured symbols not found on this cTrader account: %s", ", ".join(missing))
-            if not found:
+            if not pending:
                 log.error("No configured cTrader symbols were found; check CTRADER_SYMBOLS.")
+                return
+            details_request = ProtoOASymbolByIdReq()
+            details_request.ctidTraderAccountId = state["account_id"]
+            details_request.symbolId.extend(pending.keys())
+            client.send(details_request).addErrback(on_error)
+            return
+
+        if message.payloadType == ProtoOASymbolByIdRes().payloadType:
+            response = Protobuf.extract(message)
+            found: dict[int, dict[str, Any]] = {}
+            for symbol in getattr(response, "symbol", []):
+                symbol_id = int(getattr(symbol, "symbolId", 0))
+                name = state["pending_symbols"].get(symbol_id)
+                digits = int(getattr(symbol, "digits", 5))
+                if name and symbol_id > 0:
+                    found[symbol_id] = {"name": name, "digits": digits}
+            state["symbols"] = found
+            if not found:
+                log.error("cTrader returned no full symbol specifications; refusing to publish quotes.")
                 return
             request = ProtoOASubscribeSpotsReq()
             request.ctidTraderAccountId = state["account_id"]
@@ -230,9 +250,8 @@ def on_message_received(_client: Client, message: Any) -> None:
                 log.warning("Ignored crossed cTrader quote for %s.", symbol_info["name"])
                 return
             timestamp = int(getattr(event, "timestamp", 0) or 0) or None
-            broker_time_ms = timestamp if timestamp and timestamp > 10**12 else (
-                timestamp * 1000 if timestamp else None
-            )
+            # Spotware spot timestamps are Unix milliseconds.
+            broker_time_ms = timestamp or None
             deferToThread(post_quote, symbol_info["name"], bid, ask, broker_time_ms)
             return
     except Exception:
