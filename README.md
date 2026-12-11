@@ -98,6 +98,7 @@ The scanner exposes a small authenticated REST interface for an external AI agen
    - `GET /api/agent/market-snapshot` — latest broker quotes, quote ages, freshness and explicit read-only safety metadata.
    - `GET /api/agent/analyze?maxAgeMs=5000` — pairwise bid/ask comparisons across all currently fresh executable bid/ask sources (OANDA and MT4/MT5). Indicative Deriv public ticks are deliberately excluded from executable comparisons.
    - `GET /api/agent/history?limit=1000&pair=EUR/USD` — recent persisted observations; supports `sinceMs`, `untilMs`, `broker`, `pair`, and `limit` filters.
+   - `GET /api/agent/latency?hours=24` — observed quote inter-arrival cadence and broker-clock offset summaries by feed.
 5. Send `Authorization: Bearer <AI_AGENT_TOKEN>` with each request.
 
 Example:
@@ -109,7 +110,7 @@ curl -H "Authorization: Bearer $AI_AGENT_TOKEN" \
   "http://127.0.0.1:3000/api/agent/analyze?maxAgeMs=5000"
 ```
 
-An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, retrieve historical observations, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. OANDA pricing is written into the shared quote store by its server-side connector. Deriv public ticks are forwarded from the browser into the store as indicative observations; they appear in snapshots but are never treated as executable bid/ask quotes. MT4/MT5 quotes are tagged as bid/ask observations. The latest-quote cache remains process-local. The JSONL journal provides local persistence for OANDA and MT4/MT5 observations; Deriv browser-forwarded indicative ticks are not yet included in the journal. Calibrated latency metrics and agent audit logs remain subsequent development work.
+An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, retrieve historical observations, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. OANDA pricing is written into the shared quote store by its server-side connector. Deriv public ticks are forwarded from the browser into the store as indicative observations; they appear in snapshots but are never treated as executable bid/ask quotes. MT4/MT5 quotes are tagged as bid/ask observations. The latest-quote cache remains process-local. The JSONL journal provides local persistence for OANDA and MT4/MT5 observations; Deriv browser-forwarded indicative ticks are not yet included in the journal. True one-way latency still requires synchronized clocks and a measured clock offset. The latency endpoint reports collector inter-arrival cadence and receive-minus-broker-clock values only; it deliberately does not label these as network latency. Agent audit logs remain subsequent development work.
 
 ## Research cautions
 
