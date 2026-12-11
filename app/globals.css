@@ -11,6 +11,8 @@ button,input{font:inherit}
 .brand-mark{width:31px;height:31px;border:1px solid rgba(50,212,154,.5);border-radius:9px;display:grid;place-items:center;color:var(--green);font:600 11px 'DM Mono',monospace;background:rgba(50,212,154,.07)}
 .brand-muted{color:#8394a6;font-weight:500}
 .topbar-right{display:flex;align-items:center;gap:22px}
+.topbar-link{font:500 10px 'DM Mono',monospace;letter-spacing:1px;color:#8da2b5;text-decoration:none}
+.topbar-link:hover{color:var(--green)}
 .mode-pill{font:500 10px 'DM Mono',monospace;letter-spacing:1px;color:#9fb1c2;border:1px solid #283744;border-radius:30px;padding:8px 11px}
 .pulse-dot,.refresh-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:7px;box-shadow:0 0 10px rgba(50,212,154,.7)}
 .utc-clock{font:10px 'DM Mono',monospace;letter-spacing:1.2px;color:#65788b}
