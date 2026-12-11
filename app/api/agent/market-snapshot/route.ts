@@ -1,0 +1,29 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getBridgeQuotes } from "@/lib/bridge-store";
+import { authorizeAgent } from "@/lib/agent-auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const denied = authorizeAgent(request);
+  if (denied) return denied;
+  const now = Date.now();
+  const quotes = getBridgeQuotes().map((quote) => ({
+    ...quote,
+    ageMs: Math.max(0, now - quote.receivedAtMs),
+    fresh: now - quote.receivedAtMs <= 5000,
+  }));
+  return NextResponse.json({
+    schemaVersion: "1.0",
+    generatedAtMs: now,
+    brokerCount: new Set(quotes.map((q) => q.broker)).size,
+    quoteCount: quotes.length,
+    quotes,
+    safety: {
+      mode: "read-only",
+      executionEnabled: false,
+      warning: "Observed quotes are not proof of executable arbitrage. Validate feed timestamps, quote age, costs, liquidity and fills independently.",
+    },
+  }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+}
