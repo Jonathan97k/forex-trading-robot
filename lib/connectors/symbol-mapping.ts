@@ -79,8 +79,8 @@ export function resolveInstrumentSymbol(input: {
       (!mapping.adapterId || mapping.adapterId.toLowerCase() === adapterKey),
     )
     .sort((a, b) =>
-      Number(b.brokerSpecific) - Number(a.brokerSpecific) ||
-      Number(b.adapterSpecific) - Number(a.adapterSpecific),
+      (Number(b.brokerSpecific) + Number(b.adapterSpecific)) -
+      (Number(a.brokerSpecific) + Number(a.adapterSpecific)),
     );
 
   if (candidates.length > 0) return candidates[0].mapping.instrument;
