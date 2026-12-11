@@ -88,6 +88,12 @@ export default function Home() {
           const symbol = tick.symbol || data.echo_req?.ticks;
           const pair = SYMBOL_TO_PAIR[symbol];
           if (!pair) return;
+          if (Number.isFinite(Number(tick.quote))) {
+            void fetch("/api/market/quotes", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ symbol, quote: Number(tick.quote), providerTimeMs: (Number(tick.epoch) || 0) * 1000 }),
+            }).catch(() => undefined);
+          }
           const hasBidAsk = Number.isFinite(tick.bid) && Number.isFinite(tick.ask);
           const quote = Number(tick.quote);
           setDerivQuotes((current) => ({
