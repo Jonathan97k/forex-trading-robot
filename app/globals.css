@@ -251,3 +251,8 @@ h3{font:600 16px 'Space Grotesk',sans-serif;margin:5px 0 0}
 .assistant-help,.assistant-footnote{font-size:11px;color:#8b9dad;line-height:1.6;margin:12px 0 0}
 .assistant-help a{color:var(--green)}
 @media(max-width:700px){.assistant-layout{padding:15px}.assistant-message{max-width:96%}.assistant-composer{flex-direction:column}.assistant-composer button{align-self:stretch}.assistant-heading{align-items:flex-start;flex-direction:column}}
+
+/* Gemini-powered system agent */
+.agent-action{margin-top:10px;border-top:1px solid #293b49;padding-top:8px;color:#91b5a9;font-size:11px}
+.agent-action summary{cursor:pointer}
+.agent-action pre{white-space:pre-wrap;overflow:auto;max-height:240px;color:#aebdca;background:#09131b;padding:10px;border-radius:6px;font-size:10px}
