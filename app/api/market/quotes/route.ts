@@ -38,8 +38,10 @@ export async function POST(request: NextRequest) {
     brokerTimeMs: Number.isFinite(providerTimeMs) && providerTimeMs > 0 ? providerTimeMs : null,
     receivedAtMs, quoteType: "indicative" as const,
   };
-  upsertBridgeQuote(observation);
-  try { await appendMarketTick(observation); }
+  try {
+    await appendMarketTick(observation);
+    upsertBridgeQuote(observation);
+  }
   catch {
     return NextResponse.json({ error: "Quote received but history could not be written." }, { status: 507 });
   }
