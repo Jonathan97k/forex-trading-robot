@@ -98,13 +98,13 @@ void SendConnectorHeartbeat()
    datetime now = TimeLocal();
    if(LastHeartbeatTime != 0 && now - LastHeartbeatTime < 15) return;
    LastHeartbeatTime = now;
-   string body = "{\\"adapterId\\":\\"mt5-bridge\\",\\"broker\\":\\"" + SafeJsonLabel(BrokerLabel) + "\\"}";
+   string body = "{\"adapterId\":\"mt5-bridge\",\"broker\":\"" + SafeJsonLabel(BrokerLabel) + "\"}";
    char data[];
    int length = StringToCharArray(body, data, 0, WHOLE_ARRAY, CP_UTF8);
    if(length > 0) ArrayResize(data, length - 1);
    char result[];
    string resultHeaders;
-   string headers = "Content-Type: application/json\\r\\nAuthorization: Bearer " + BridgeToken + "\\r\\n";
+   string headers = "Content-Type: application/json\r\nAuthorization: Bearer " + BridgeToken + "\r\n";
    ResetLastError();
    int status = WebRequest("POST", "http://127.0.0.1:3000/api/connectors/heartbeat",
       headers, RequestTimeoutMs, data, result, resultHeaders);
