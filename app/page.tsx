@@ -235,6 +235,7 @@ export default function Home() {
         </a>
         <div className="topbar-right">
           <a className="topbar-link" href="/connectors">BROKERS</a>
+          <a className="topbar-link" href="/assistant">AI ASSISTANT</a>
           <a className="topbar-link" href="/install">INSTALL</a>\n          <a className="topbar-link" href="/setup">SETUP</a>
           <a className="topbar-link" href="/connectors/health">HEALTH</a>
           <a className="topbar-link" href="/bridge">QUOTES</a>
