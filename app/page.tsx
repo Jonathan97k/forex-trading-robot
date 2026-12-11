@@ -361,7 +361,7 @@ export default function Home() {
         <div className="setup-warning"><span>SECURITY</span> Never paste your API token into this dashboard, a public repository, or chat. Add it only in Vercel Environment Variables.</div>
       </section>
 
-      <footer className="footer"><span>EDGEWATCH <b>·</b> FOREX MARKET DATA LAB</span><span>READ-ONLY BUILD 0.1 <b>·</b> NOT AN EXECUTION PLATFORM</span></footer>
+      <footer className="footer"><span>KELNIX <b>·</b> MULTI-BROKER MARKET DATA</span><span>READ-ONLY BUILD 0.1 <b>·</b> NOT AN EXECUTION PLATFORM</span></footer>
     </main>
   );
 }
