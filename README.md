@@ -73,6 +73,41 @@ The current bridge cache is held in the Node.js process memory. It is appropriat
 
 Never commit API tokens or bridge secrets. Use local environment variables for local development and a suitable secret manager for hosted deployments.
 
+## Multi-broker connector architecture
+
+The bridge is not limited to two brokers. Each terminal or data adapter sends quotes with its own `broker` label. The ingestion endpoint stores the latest quote by broker and normalized instrument, so you can attach as many supported MT4/MT5 broker terminals as your computer and network can reliably handle. Use a unique label for every broker/account (for example, `TemplerFX-Demo`, `BrokerB-Demo`, `BrokerC-Demo`). Attach an EA to each symbol chart. The `/bridge` monitor lists all received broker feeds.
+
+The intended connector model is extensible:
+- Direct broker REST/WebSocket API connector when the broker provides one.
+- MT4 Expert Advisor adapter for brokers that provide MT4 but no public developer API.
+- MT5 Expert Advisor adapter for brokers that provide MT5 but no public developer API.
+- Future adapters can implement the same normalized quote contract: broker, symbol, bid, ask, broker timestamp. Broker-specific symbol aliases and contract specifications should be configured per adapter; never assume identical symbols imply identical contract terms.
+
+The current bridge recognizes common FX pairs and XAUUSD/XAGUSD. It normalizes common symbol prefixes/suffixes, but unusual broker symbols need an explicit mapping before use. The current bridge keeps only the latest quote per broker/instrument in process memory. It is not yet a historical tick database or a durable multi-instance service.
+
+## AI agent integration (read-only)
+
+The scanner exposes a small authenticated REST interface for an external AI agent to inspect broker bridge data. It does not execute trades.
+
+1. Generate a separate secret and set `AI_AGENT_TOKEN` in `.env.local`. Do not reuse the MT4 bridge token.
+2. Restart the app.
+3. Give the agent the base URL and token through its secure secret manager (never paste secrets into prompts or commit them).
+4. Available endpoints:
+   - `GET /api/agent/market-snapshot` — latest broker quotes, quote ages, freshness and explicit read-only safety metadata.
+   - `GET /api/agent/analyze?maxAgeMs=5000` — pairwise bid/ask comparisons across all currently fresh MT4/MT5 bridge quotes.
+5. Send `Authorization: Bearer <AI_AGENT_TOKEN>` with each request.
+
+Example:
+```bash
+curl -H "Authorization: Bearer $AI_AGENT_TOKEN" \
+  http://127.0.0.1:3000/api/agent/market-snapshot
+
+curl -H "Authorization: Bearer $AI_AGENT_TOKEN" \
+  "http://127.0.0.1:3000/api/agent/analyze?maxAgeMs=5000"
+```
+
+An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. The current AI interface covers quotes received by the MT4/MT5 bridge; Deriv/OANDA connectors are not yet unified into this agent snapshot. That unification, durable tick history, calibrated latency metrics and agent audit logs are subsequent development work.
+
 ## Research cautions
 
 - A displayed price difference is not proof of an arbitrage opportunity.
