@@ -1,246 +1,271 @@
-# Forex Arbitrage Scanner
+# Kelnix Market Intelligence
 
-A read-only forex market-data research dashboard. It currently compares Deriv public ticks with OANDA v20 practice pricing and now includes an authenticated MetaTrader quote bridge for brokers that do not offer a convenient public developer API.
+A read-only, multi-broker market-data collection and research platform. Kelnix normalizes quote observations from supported broker terminals and data APIs, stores market history, monitors adapter health, and exposes authenticated read-only endpoints for AI research.
 
-## Current capabilities
+**This is not an execution platform.** It does not place, modify, or close orders. A connector marked available has code in this repository; it is not proof that a user's account has been authorized or live-tested.
 
-- Deriv public WebSocket market-data feed.
-- OANDA v20 practice pricing feed (server-side token).
-- MT4 quote bridge: an Expert Advisor forwards broker bid/ask observations to the scanner.
-- MT5 quote bridge: an Expert Advisor forwards broker bid/ask observations to the scanner.
-- Separate live bridge monitor at `/bridge`.
-- Bid/ask comparison, estimated costs and an opportunity log for the existing Deriv/OANDA comparison.
-- Append-only local observation history for Deriv, OANDA and MT4/MT5 feeds.
-- Authenticated historical tick query for AI research tools.
-- Read-only by design: no order placement or real-money execution.
+## Main screens
 
-## Local setup on Kali Linux / Linux
+- `/` — market overview and the existing Deriv/OANDA comparison.
+- `/connectors` — broker connection control center. Select an adapter to see its real setup requirements and connection steps.
+- `/install` — full installation and operations guide.
+- `/bridge` — latest normalized broker quote monitor.
+- `/connectors/health` — authenticated quote freshness and adapter heartbeat monitor.
+- `/api/connectors` — connector catalog API.
 
-Requirements: Node.js 20 or newer, npm, and (for broker terminals) MT4 or MT5 running in Wine or on a separate Windows machine that can reach the scanner host.
+## Supported connection methods and current status
 
-1. Clone the repository and install dependencies:
+| Method | Current implementation | Notes |
+| --- | --- | --- |
+| MetaTrader 4 | Read-only MQL4 Expert Advisor | Requires MetaEditor compilation and terminal demo validation. |
+| MetaTrader 5 | Read-only MQL5 Expert Advisor | Requires MetaEditor compilation and terminal demo validation. |
+| OANDA v20 | Server-side REST pricing | Requires account ID and API token; start with practice. |
+| Deriv public feed | Public WebSocket | Indicative ticks only; not executable bid/ask liquidity. |
+| cTrader Open API | Python sidecar using Spotware SDK | Requires approved application and account authorization; user-account validation outstanding. |
+| FIX market data | Catalog entry only | Requires broker entitlement; adapter not implemented. |
+| Other REST/WebSocket | Planned custom adapter | Requires official broker documentation and permitted access. |
+| Desktop terminal | Planned | Requires supported plugin or user-authorized local interface. |
 
-   ```bash
-   git clone https://github.com/Jonathan97k/forex-trading-robot.git
-   cd forex-trading-robot
-   npm install
-   ```
+The architecture supports adding additional brokers through adapters. Every broker needs an authorized access path: official API, MT4/MT5 terminal, cTrader Open API, FIX entitlement, supported SDK/plugin, or another documented user-authorized interface. We will not bypass authentication, scrape passwords, or defeat platform protections.
 
-2. Create the local environment file and set a long random bridge secret:
+## Installation
 
-   ```bash
-   cp .env.example .env.local
-   openssl rand -hex 32
-   ```
+### 1. Requirements
 
-   Put the generated value in `MT4_BRIDGE_TOKEN`. Keep `.env.local` private and never commit it.
+- Kali Linux, Debian, Ubuntu, or another supported Linux distribution.
+- Git.
+- Node.js 20 or newer and npm.
+- Recommended: 8 GB RAM for local development.
+- Optional: Docker Engine and Docker Compose plugin for local PostgreSQL.
+- Optional broker components: MT4/MT5 terminal and MetaEditor; Python 3.10+ for cTrader sidecar.
 
-3. Start the local scanner:
+### 2. Clone and install
 
-   ```bash
-   npm run dev
-   ```
+```bash
+git clone https://github.com/Jonathan97k/forex-trading-robot.git
+cd forex-trading-robot
+node --version
+npm --version
+npm install
+cp .env.example .env.local
+```
 
-   Open `http://127.0.0.1:3000`. The bridge monitor is at `http://127.0.0.1:3000/bridge`.
+If Node.js is missing or older than 20, install a supported current Node.js release using a trusted package manager or the official Node.js distribution.
 
-## Connect a broker without a public API (MT4 / MT5 bridge)
+### 3. Configure secrets
 
-The broker terminal is used only as a quote adapter. The main scanner and dashboard remain in this repository.
+Generate a different random value for each secret. Run this command separately for each token:
 
-1. Keep the scanner running on the same computer as the terminal, or use a trusted private network. Do not expose the bridge endpoint to the public internet without a secure private tunnel and firewall.
-2. In MT4, open `mt4/KelnixQuoteBridge.mq4` in MetaEditor, compile it, and attach the Expert Advisor to a chart for each symbol you want to observe.
-3. In MT5, open `mt5/KelnixQuoteBridge.mq5` in MetaEditor, compile it, and attach it to a chart for each symbol you want to observe.
-4. In the EA inputs, set:
-   - `BridgeUrl` to `http://127.0.0.1:3000/api/bridge/quotes/batch` when terminal and scanner run on the same machine.
-   - `HeartbeatUrl` to `http://127.0.0.1:3000/api/connectors/heartbeat` (use the scanner's private LAN address if the terminal is on another computer).
-   - `BridgeToken` to the exact `MT4_BRIDGE_TOKEN` from `.env.local`.
-   - `BrokerLabel` to a unique label, e.g. `TemplerFX-Demo`.
-5. In the terminal, open Tools → Options → Expert Advisors and enable **Allow WebRequest for listed URL**. Add the scanner origin, e.g. `http://127.0.0.1:3000`.
-6. Open `/bridge` and confirm that quotes arrive and remain fresh.
+```bash
+openssl rand -hex 32
+```
 
-The current EA records each delivered `OnTick` event into a bounded 5,000-observation ring buffer and flushes batches (default 100 observations) every 250 ms to `POST /api/bridge/quotes/batch`. If the buffer fills, the oldest observations are dropped and the EA logs the drop count. This is substantially better than timer-only snapshots, but it is not guaranteed lossless tick capture: MQL event handlers are serialized and synchronous `WebRequest` calls can temporarily block tick processing. MT4 provider timestamps have only second-level precision; MT5 uses millisecond timestamps. The server timestamps receipt of each batch, so observations in one batch share a collector receive time. Compile and test each EA in MetaEditor and on a demo terminal before relying on it. Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each broker/account. If MT4/MT5 runs on another computer, replace 127.0.0.1 with the scanner computer's private LAN address and allow that origin in the terminal. The scanner must be reachable from that computer. Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each broker/account. If MT4/MT5 runs on another computer, replace 127.0.0.1 with the scanner computer's private LAN address and allow that origin in the terminal. The scanner must be reachable from that computer.
+Edit `.env.local` and set the secrets needed by the adapters you intend to use:
 
-### Bridge endpoint
+| Variable | Used for |
+| --- | --- |
+| `MT4_BRIDGE_TOKEN` | MT4/MT5 EA quote uploads and heartbeats. |
+| `AI_AGENT_TOKEN` | External AI read-only endpoints and health dashboard. |
+| `CONNECTOR_INGEST_TOKEN` | cTrader and generic/custom adapter uploads and heartbeats. |
+| `OANDA_ACCOUNT_ID`, `OANDA_API_TOKEN` | OANDA v20 server-side pricing. |
+| `CTRADER_CLIENT_ID`, `CTRADER_CLIENT_SECRET`, `CTRADER_REDIRECT_URI` | Approved cTrader Open API app. |
 
-- `POST /api/bridge/quotes`: accepts one JSON tick with `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`. Requires `Authorization: Bearer <MT4_BRIDGE_TOKEN>`.
-- `POST /api/bridge/quotes/batch`: accepts `{ broker, quotes: [{ symbol, bid, ask, brokerTimeMs? }] }`, with 1–500 observations per request. It uses the same bridge token and validates each observation. The MT4/MT5 EAs use this endpoint.
-- `GET /api/bridge/quotes`: returns the latest quote per broker and pair, its server receive time, age and freshness flag.
+Never use a `NEXT_PUBLIC_` prefix for secrets. Never commit `.env`, `.env.local`, tokens, or account credentials. Keep the three Kelnix tokens separate.
 
-### Persistent PostgreSQL storage
+For MT4/MT5-only use, configure `MT4_BRIDGE_TOKEN`. For the health page and AI APIs, also configure `AI_AGENT_TOKEN`. For cTrader, configure `CONNECTOR_INGEST_TOKEN` to the same value in the Next.js server and the sidecar environment.
 
-For a multi-broker installation that may run more than one app instance, configure PostgreSQL. When `DATABASE_URL` is set, PostgreSQL becomes the source of truth for append-only tick history, latest quotes, connector quote-health counters and adapter heartbeats. This avoids relying on a process-local latest-quote cache for API reads.
+### 4. Optional persistent PostgreSQL
 
-**Local PostgreSQL on Kali/Linux with Docker Compose**
+For one local development process, Kelnix can use the JSONL fallback at `TICK_DATA_DIR/ticks.jsonl`. For multiple app instances or persistent shared storage, use PostgreSQL.
 
-1. Install Docker Engine and the Docker Compose plugin if they are not already installed.
-2. Copy the example environment file and generate a local database password:
+**Local PostgreSQL with Docker Compose:**
+
+1. Create the Compose environment file and set a strong database password:
+
    ```bash
    cp .env.example .env
    openssl rand -hex 24
    ```
-   Put the generated value in `POSTGRES_PASSWORD` inside `.env`.
-3. Start the database:
+
+   Put the generated value in `POSTGRES_PASSWORD` in `.env`.
+
+2. Start PostgreSQL:
+
    ```bash
    docker compose up -d postgres
+   docker compose ps
    ```
-4. Create the Next.js environment file:
-   ```bash
-   cp .env.example .env.local
+
+3. Put the same password in the local app's `.env.local`:
+
+   ```dotenv
+   DATABASE_URL=postgresql://kelnix:YOUR_PASSWORD@127.0.0.1:5432/kelnix_market
+   DATABASE_SSL=
+   DATABASE_POOL_MAX=10
    ```
-   Set `DATABASE_URL=postgresql://kelnix:<same-hex-password>@127.0.0.1:5432/kelnix_market` in `.env.local`. Keep `DATABASE_SSL` blank for this local container.
-5. Start Kelnix with `npm run dev`. The app creates its tables on first write.
 
-The Compose database is bound to localhost and stores its data in the named `kelnix_market_data` volume. Back it up; removing the volume destroys the stored data. If port 5432 is already in use, change the host-side port in `compose.yaml` and update `DATABASE_URL`.
+4. Keep the database volume `kelnix_market_data`. Do not use `docker compose down -v` unless you intend to delete it.
 
-**Managed PostgreSQL**
+For managed PostgreSQL, set `DATABASE_URL` to the provider's connection string. Set `DATABASE_SSL=require` only when the provider requires TLS with certificate verification. Set pool size according to the provider's connection limit. The reference schema is `db/schema.sql`; runtime tables are created lazily.
 
-1. Create a PostgreSQL database with a managed provider.
-2. Put its connection string in `.env.local` as `DATABASE_URL`. Set `DATABASE_SSL=require` only when your provider requires TLS; set `DATABASE_POOL_MAX` to a value appropriate for your provider's connection limit.
-3. Restart Kelnix. The app creates the required tables and indexes on first write. The equivalent schema is included in `db/schema.sql`.
-4. Use `GET /api/connectors/health` with the AI-agent bearer token to inspect per-adapter/per-broker quote status and heartbeat status.
+The current schema does not automatically delete old tick records or rotate partitions. Back up the database and configure retention/partitioning before long-running high-volume capture. JSONL fallback is single-instance only and is not suitable for shared serverless/ephemeral storage.
 
-The PostgreSQL tables are `market_ticks` (append-only observations), `latest_quotes` (one latest row per broker/instrument), `connector_health` (last quote time and cumulative count) and `connector_heartbeats` (last adapter process heartbeat). Quote batches are written in a database transaction. Keep a database backup and configure retention/partitioning for high-volume feeds; this initial schema does not automatically delete old ticks.
+### 5. Start Kelnix
 
-If `DATABASE_URL` is blank, Kelnix uses the local `TICK_DATA_DIR/ticks.jsonl` fallback. That fallback is useful for a single Kali/Linux installation, but it is not a multi-instance database and does not share health state between app processes. Do not assume that a serverless/ephemeral filesystem is persistent.
+```bash
+npm run dev
+```
 
-## Deriv and OANDA setup
+Open `http://127.0.0.1:3000`. Keep the terminal open. Stop with `Ctrl+C`. Restart after editing environment variables.
 
-1. Copy `.env.example` to `.env.local`.
-2. Add your OANDA practice account ID and API token to the server-side variables.
-3. Deriv public market data does not require an account token.
-4. Run `npm install` and `npm run dev`.
+For a production build check:
 
-Never commit API tokens or bridge secrets. Use local environment variables for local development and a suitable secret manager for hosted deployments.
+```bash
+npm run typecheck
+npm test
+npm run build
+npm run start
+```
 
-## Multi-broker connector architecture
+The local dev server is not intended to be exposed directly to the public internet. For remote terminals or hosted deployments, use HTTPS or a private VPN/tunnel, firewall restrictions, secure environment secrets, and PostgreSQL.
 
-The bridge is not limited to two brokers. Each terminal or data adapter sends quotes with its own `broker` label. The ingestion endpoint stores the latest quote by broker and normalized instrument, so you can attach as many supported MT4/MT5 broker terminals as your computer and network can reliably handle. Use a unique label for every broker/account (for example, `TemplerFX-Demo`, `BrokerB-Demo`, `BrokerC-Demo`). Attach an EA to each symbol chart. The `/bridge` monitor lists all received broker feeds. The AI market snapshot uses the same in-process store, so on a single persistent Node process it sees OANDA and MT4/MT5 bid/ask observations alongside indicative Deriv ticks.
+## Connect MT4 / MT5 brokers
 
-The intended connector model is extensible:
-- Direct broker REST/WebSocket API connector when the broker provides one.
-- MT4 Expert Advisor adapter for brokers that provide MT4 but no public developer API.
-- MT5 Expert Advisor adapter for brokers that provide MT5 but no public developer API.
-- cTrader uses the local sidecar in `ctrader/` and the same normalized quote ingestion contract. Other adapters can implement broker-specific APIs as needed. Broker-specific symbol aliases and contract specifications should be configured per adapter; never assume identical symbols imply identical contract terms.
+The terminal logs into the broker. The Kelnix EA only reads quotes and sends them to Kelnix.
 
-## cTrader Open API quote adapter
+1. Copy `mt4/KelnixQuoteBridge.mq4` into the terminal's `MQL4/Experts` directory, or `mt5/KelnixQuoteBridge.mq5` into `MQL5/Experts`.
+2. Open MetaEditor, open the EA source and compile it. Resolve all compile errors before use.
+3. In MT4/MT5, open Tools → Options → Expert Advisors. Enable **Allow WebRequest for listed URL** and add the Kelnix origin, e.g. `http://127.0.0.1:3000`.
+4. Attach the EA to a chart for every symbol to collect. Use one EA per chart/symbol.
+5. Set the EA inputs:
 
-A separate local Python sidecar now connects to cTrader through Spotware's maintained `ctrader-open-api` SDK and forwards read-only spot quotes into the same Kelnix connector ingestion endpoint. It does not place, modify, or close orders.
+| Input | Value when terminal and Kelnix run on same PC |
+| --- | --- |
+| `BridgeUrl` | `http://127.0.0.1:3000/api/bridge/quotes/batch` |
+| `HeartbeatUrl` | `http://127.0.0.1:3000/api/connectors/heartbeat` |
+| `BridgeToken` | Exact `MT4_BRIDGE_TOKEN` value from server `.env.local` |
+| `BrokerLabel` | Unique label per broker/account, e.g. `BrokerA-Demo` |
 
-### Setup
+If the terminal is on another computer, replace `127.0.0.1` with the Kelnix computer's private LAN IP in both URLs. Configure firewall access only for the trusted terminal machine. Do not expose the ingestion endpoint publicly without TLS and a private network.
 
-1. Register a cTrader Open API application in the [official Open API portal](https://openapi.ctrader.com/). Add the exact redirect URI to the application and wait for Spotware approval.
-2. Set the cTrader values in `.env.local` (see `.env.example`): `CTRADER_CLIENT_ID`, `CTRADER_CLIENT_SECRET`, `CTRADER_REDIRECT_URI`, `CTRADER_ENV=demo`, `CTRADER_BROKER_LABEL`, and `CTRADER_SYMBOLS`. Set `CONNECTOR_INGEST_TOKEN` to a separate long random secret; the Kelnix server must use the same value.
-3. Start the Kelnix app in one terminal. In another terminal, install the sidecar dependencies:
+6. Open `/bridge` to see latest quotes and `/connectors/health` to inspect feed freshness and process heartbeats. The health page asks for `AI_AGENT_TOKEN`.
+
+Use a different `BrokerLabel` for each broker/account. Configure broker-specific symbol aliases where required. The EA uses a bounded 5,000-observation ring buffer and batches (default 100 observations, 250 ms flush interval). Failed requests retain buffered ticks, but overflow drops the oldest observations and synchronous `WebRequest` can block terminal event handling. This is best-effort capture, not guaranteed lossless recording. MT4 timestamps are second precision; MT5 uses millisecond timestamps. **The EAs have not yet been compiled in your MetaEditor installation or validated on your live/demo terminals.**
+
+## Configure OANDA v20
+
+1. Start with an OANDA v20 practice account.
+2. Generate an API token in OANDA account management and note the account ID.
+3. Set `OANDA_ENV=practice`, `OANDA_ACCOUNT_ID`, and `OANDA_API_TOKEN` in `.env.local`.
+4. Restart Kelnix and inspect the Overview dashboard.
+
+OANDA credentials remain server-side. Never add them to browser code or a `NEXT_PUBLIC_` variable.
+
+## Connect cTrader Open API
+
+1. Register an application in the [official cTrader Open API portal](https://openapi.ctrader.com/), set the exact redirect URI and wait for approval.
+2. Set `CTRADER_CLIENT_ID`, `CTRADER_CLIENT_SECRET`, `CTRADER_REDIRECT_URI`, `CTRADER_ENV=demo`, `CTRADER_BROKER_LABEL`, and `CTRADER_SYMBOLS` in `.env.local`.
+3. Set `CONNECTOR_INGEST_TOKEN` to a separate random value. The server and sidecar must use the same token.
+4. In a separate terminal:
 
    ```bash
    python3 -m venv .venv-ctrader
    .venv-ctrader/bin/pip install -r ctrader/requirements.txt
-   ```
-
-4. Load the environment and start the adapter:
-
-   ```bash
    set -a
    source .env.local
    set +a
    .venv-ctrader/bin/python ctrader/kelnix_ctrader_quotes.py
    ```
 
-5. If `CTRADER_ACCESS_TOKEN` is blank, the script prints an authorization URL using the **accounts-only** OAuth scope. Open it, approve access, and paste the authorization code when prompted. The script then discovers the accounts authorized for that token; if there is more than one, choose the intended account ID. The token remains in process memory for that run. To avoid authorizing again after a restart, store a valid accounts-only access token securely in `CTRADER_ACCESS_TOKEN`.
-6. `CTRADER_SYMBOLS` is a comma-separated allowlist of cTrader symbol names (default: `EURUSD,GBPUSD,USDJPY,XAUUSD`). The adapter resolves the account's symbol IDs, retrieves full symbol specifications to obtain price precision, subscribes to spot events, and forwards valid bid/ask updates to `CONNECTOR_INGEST_URL`. Add broker-specific aliases to `BROKER_SYMBOL_MAPPINGS_JSON` where needed.
+5. If `CTRADER_ACCESS_TOKEN` is blank, the script prints an accounts-only OAuth URL and prompts for authorization. Select the intended account if more than one is returned. Keep the sidecar process running.
 
-Start with a demo account. The cTrader sidecar is a long-running local process, separate from the Next.js server; it must remain running to collect quotes. It sends a separate authenticated process heartbeat to the health endpoint using `CONNECTOR_HEARTBEAT_URL`. It buffers up to 10,000 observations, flushes batches of up to 100 every 250 ms, and retries failed batches with a short backoff. If the queue fills, oldest pending observations are dropped and logged; a process shutdown also loses any not-yet-forwarded observations. This is bounded best-effort collection, not guaranteed lossless tick capture. The server and sidecar may run on separate machines if the ingestion URL is reachable and protected by TLS/private networking. Keep app secrets and access tokens out of source control and logs. The adapter has not yet been validated against your own cTrader account, and its first live-feed test remains outstanding.
+The sidecar is separate from Next.js and needs network access to the Kelnix ingestion endpoint. It has not yet been validated with your approved app and demo account. It buffers a bounded number of observations; it is not guaranteed lossless.
 
-## Broker-specific symbol mapping
+## Broker symbol mapping
 
-Broker symbol names are not reliable identifiers by themselves. One broker may publish `EURUSD.a`, another `EURUSD`, and a third may use a custom alias. Configure explicit aliases in the server-side `BROKER_SYMBOL_MAPPINGS_JSON` environment variable (also shown in `.env.example`). Example:
+Broker symbol names are not reliable instrument identifiers. Example:
 
-```json
-[
-  {
-    "broker": "BrokerA-Demo",
-    "adapterId": "mt5-bridge",
-    "symbol": "EURUSD.a",
-    "instrument": "EUR/USD"
-  },
-  {
-    "broker": "BrokerB-Demo",
-    "symbol": "GOLDmicro",
-    "instrument": "XAU/USD"
-  },
-  {
-    "symbol": "US30.cash",
-    "instrument": "US30"
-  }
-]
+```dotenv
+BROKER_SYMBOL_MAPPINGS_JSON='[{"broker":"BrokerA-Demo","adapterId":"mt5-bridge","symbol":"EURUSD.a","instrument":"EUR/USD"},{"broker":"BrokerB-Demo","symbol":"GOLDmicro","instrument":"XAU/USD"}]'
 ```
 
-Rules match the normalized broker label, optional adapter ID, and symbol. Exact broker+adapter rules take precedence over broker-only or adapter-only rules, followed by global symbol rules. The fallback only converts a six-letter FX code such as `EURUSD` to `EUR/USD`; other symbols remain sanitized labels. Restart the app after changing the environment variable.
-
-**Important:** symbol mapping identifies a naming relationship only. It does not establish equivalent contract size, tick value, pip value, quote precision, trading hours, liquidity, margin, or execution conditions. Those instrument specifications must be verified separately for each broker before calculating comparable costs or considering any trading decision. Do not map two instruments to the same canonical name unless they represent the same underlying instrument.
-
-The bridge normalizes common FX pairs and recognizes common symbol prefixes/suffixes. It also preserves other terminal instruments (indices, metals, energies, crypto and CFDs) using a sanitized symbol label. Different broker aliases for the same underlying instrument still need an explicit per-adapter mapping; identical labels do not guarantee identical contract specifications. With PostgreSQL configured, latest quotes and tick history are shared across app instances. Without PostgreSQL, the JSONL journal preserves historical observations and the app reconstructs latest quotes after restart, but that fallback remains a single-instance local store.
-
-## Universal broker connector framework
-
-Kelnix is designed around adapters rather than a fixed list of brokers. The same normalized quote contract allows broker-specific integrations to be added without changing the analysis engine.
-
-- `GET /api/connectors` returns the connector catalog, implementation status and requirements. A `planned` entry is not a working adapter.
-- `GET /api/connectors/health` (AI-agent token) returns quote freshness and process heartbeat status by adapter and broker. Quote states are `active` (up to 5 seconds), `delayed` (up to 30 seconds), `stale` (up to 2 minutes), and `silent` (older than 2 minutes). A quiet market or inactive symbol can also cause a feed to appear silent; it is not proof that a connection is broken.
-- `POST /api/connectors/heartbeat` accepts `{ adapterId, broker }`. MT4/MT5 EAs authenticate it with their existing `MT4_BRIDGE_TOKEN`; other adapters authenticate with `CONNECTOR_INGEST_TOKEN`. MT4/MT5 EAs send a heartbeat every 15 seconds; the cTrader sidecar sends one alongside its protocol heartbeat.
-- `POST /api/connectors/quotes` is the generic single-quote ingestion contract for future adapters. It accepts `adapterId`, `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`, authenticated with `CONNECTOR_INGEST_TOKEN`.
-- `POST /api/connectors/quotes/batch` accepts 1–500 observations per request using `{ adapterId, broker, quotes: [{ symbol, bid, ask, brokerTimeMs? }] }`. Each row is validated independently and the response reports accepted/rejected rows. Use bounded batches and retry carefully after storage errors.
-- Existing MT4/MT5 bridges remain supported and retain their existing `MT4_BRIDGE_TOKEN` authentication.
-- New adapters should implement the contract in `lib/connectors/types.ts`, declare their capabilities in `lib/connectors/registry.ts`, translate broker-specific symbols and timestamps, and submit normalized observations to the ingestion endpoint.
-
-### Connectivity strategy and realistic limits
-
-| Broker/platform access | Kelnix connection method | Current status |
-| --- | --- | --- |
-| MT4 broker, even without public API | Kelnix MT4 Expert Advisor | Available |
-| MT5 broker, even without public API | Kelnix MT5 Expert Advisor | Available |
-| OANDA API | Native REST connector | Available |
-| Deriv public prices | WebSocket feed | Available; indicative only |
-| cTrader | Spotware OpenApiPy sidecar, accounts-only OAuth, live spot subscriptions | Available; account setup and live validation required |
-| FIX-enabled broker | FIX market-data session | Requires broker entitlement and credentials |
-| Other REST/WebSocket broker | Custom native adapter | Planned |
-| Desktop platform without API | Approved terminal plugin/UI adapter | Planned |
-
-A broker does not need to publish a public API if it exposes a supported terminal such as MT4/MT5. For other platforms, we need a permitted integration surface: official API, FIX session, plugin/SDK, or a user-authorized local interface. We will not bypass authentication, scrape passwords, defeat platform protections, or promise connectivity where a broker exposes no lawful/technical access path.
-
-The generic ingestion endpoint is an adapter boundary, not proof that every catalog entry is implemented. Each adapter must be configured and tested against its broker/platform before its data is relied upon. Quote ingestion remains read-only; no order-placement interface is included.
+Rules match broker label, optional adapter ID and symbol. More specific rules take precedence. Restart Kelnix after changes. A mapping only links labels; it does not prove matching contract size, tick value, pip value, price precision, trading hours, liquidity or execution conditions. Verify each broker's instrument specifications separately.
 
 ## AI agent integration (read-only)
 
-The scanner exposes a small authenticated REST interface for an external AI agent to inspect normalized market data from OANDA, Deriv public ticks and MT4/MT5 bridge feeds. It does not execute trades.
+1. Set a separate random `AI_AGENT_TOKEN` in `.env.local`.
+2. Restart Kelnix.
+3. Give the agent the base URL and token using its secure secret manager. Do not paste secrets into prompts or commit them.
+4. Send `Authorization: Bearer <AI_AGENT_TOKEN>` with each request.
 
-1. Generate a separate secret and set `AI_AGENT_TOKEN` in `.env.local`. Do not reuse the MT4 bridge token.
-2. Restart the app.
-3. Give the agent the base URL and token through its secure secret manager (never paste secrets into prompts or commit them).
-4. Available endpoints:
-   - `GET /api/agent/market-snapshot` — latest broker quotes, quote ages, freshness and explicit read-only safety metadata.
-   - `GET /api/agent/analyze?maxAgeMs=5000` — pairwise bid/ask comparisons across all currently fresh executable bid/ask sources (OANDA and MT4/MT5). Indicative Deriv public ticks are deliberately excluded from executable comparisons.
-   - `GET /api/agent/history?limit=1000&pair=EUR/USD` — recent persisted observations; supports `sinceMs`, `untilMs`, `broker`, `pair`, `adapterId`, and `limit` filters.
-   - `GET /api/agent/latency?hours=24` — observed quote inter-arrival cadence and broker-clock offset summaries by adapter/feed.
-   - `GET /api/connectors/health` — persistent quote freshness and last process heartbeat by adapter and broker.
-   - `GET /api/agent/research?hours=24&maxSkewMs=250` — historical nearest-time cross-broker comparisons, aligned sample counts, positive gross-difference frequency, maximum observed difference, and timestamp skew.
-5. Send `Authorization: Bearer <AI_AGENT_TOKEN>` with each request.
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/agent/market-snapshot` | Latest quotes, ages, freshness and read-only metadata. |
+| `GET /api/agent/analyze?maxAgeMs=5000` | Fresh bid/ask cross-source comparisons. Indicative Deriv ticks excluded. |
+| `GET /api/agent/history?limit=1000` | Historical observations with filters. |
+| `GET /api/agent/latency?hours=24` | Quote cadence and broker-clock offset summaries, not one-way network latency. |
+| `GET /api/agent/research?hours=24&maxSkewMs=250` | Historical time-aligned cross-source research. |
+| `GET /api/connectors/health` | Quote freshness and adapter heartbeat state. |
 
 Example:
+
 ```bash
 curl -H "Authorization: Bearer $AI_AGENT_TOKEN" \
   http://127.0.0.1:3000/api/agent/market-snapshot
-
-curl -H "Authorization: Bearer $AI_AGENT_TOKEN" \
-  "http://127.0.0.1:3000/api/agent/analyze?maxAgeMs=5000"
 ```
 
-An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, retrieve historical observations, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. OANDA pricing is written into the shared quote store by its server-side connector. Deriv public ticks are forwarded from the browser into the store as indicative observations; they appear in snapshots but are never treated as executable bid/ask quotes. MT4/MT5 quotes are tagged as bid/ask observations. With PostgreSQL configured, latest quotes and tick history are shared across app instances. With the JSONL fallback, the latest-quote cache and health counters remain process-local and the journal is intended for one local app process. The journal records OANDA, MT4/MT5, cTrader and Deriv indicative observations. Repeated identical observations with the same provider timestamp are deduplicated within the running process. Deriv indicative prices are excluded from executable bid/ask research. The research endpoint matches observations by collector receive time and a configurable skew limit; its nearest-neighbour samples may reuse a quote and are not statistically independent. True one-way latency still requires synchronized clocks and a measured clock offset. The latency endpoint reports collector inter-arrival cadence and receive-minus-broker-clock values only; it deliberately does not label these as network latency. Agent audit logs remain subsequent development work.
+AI endpoints are read-only. They must not represent gross quote differences as guaranteed profit or executable fills. Research uses collector receive times and nearest-time matching; samples may reuse observations and are not statistically independent. True one-way latency requires synchronized clocks and independent calibration.
 
-## Research cautions
+## Connector API contracts
 
-- A displayed price difference is not proof of an arbitrage opportunity.
-- Compare executable bid/ask prices, quote age, symbol specifications, spreads, commissions, swaps, liquidity, slippage and order rejection rates.
-- MT4/MT5 terminal timestamps are not automatically synchronized with server receive timestamps. The bridge records both where available; calibrate clocks before drawing latency conclusions.
-- The bridge only forwards quotes. It does not submit orders.
-- Start with demo accounts and collect enough observations before evaluating any execution strategy.
+- `GET /api/connectors` returns adapter catalog and implementation status.
+- `POST /api/connectors/quotes` accepts a normalized single quote and requires `CONNECTOR_INGEST_TOKEN`.
+- `POST /api/connectors/quotes/batch` accepts 1–500 normalized observations per request and requires `CONNECTOR_INGEST_TOKEN`.
+- `POST /api/connectors/heartbeat` accepts `{ adapterId, broker }`. MT4/MT5 authenticate with `MT4_BRIDGE_TOKEN`; other adapters use `CONNECTOR_INGEST_TOKEN`.
+- `GET /api/connectors/health` requires `AI_AGENT_TOKEN`.
+- MT4/MT5 legacy-compatible bridge routes use `MT4_BRIDGE_TOKEN`.
+
+New adapters should implement `BrokerConnector` in `lib/connectors/types.ts`, register an honest manifest in `lib/connectors/registry.ts`, normalize symbol and timestamp semantics, and use the authenticated ingestion contract. A planned catalog item is not an implemented adapter.
+
+## Health status interpretation
+
+Quote freshness:
+- `active`: quote received within 5 seconds.
+- `delayed`: within 30 seconds.
+- `stale`: within 2 minutes.
+- `silent`: older than 2 minutes.
+
+Adapter process heartbeat is considered connected when received within 30 seconds. A quiet market or inactive chart can make quote status silent even if the terminal process is running. Use quote freshness and process heartbeat together.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| MT4/MT5 does not upload | EA compiled/attached, WebRequest allowlist, URLs, server reachability, exact token, active chart/symbol. |
+| Heartbeat is missed | EA/sidecar running, heartbeat URL and correct adapter-specific token. |
+| Unauthorized request | MT4/MT5 use `MT4_BRIDGE_TOKEN`; cTrader/custom use `CONNECTOR_INGEST_TOKEN`; health uses `AI_AGENT_TOKEN`. |
+| No PostgreSQL connection | Compose service status, password, host port, URL and SSL setting. |
+| Symbol not grouped correctly | Broker label, adapter ID and `BROKER_SYMBOL_MAPPINGS_JSON`; confirm instrument identity. |
+| Feed appears silent | Market hours, subscribed symbol, chart activity, network and adapter process. |
+
+## Security, backups and research cautions
+
+- Keep `.env` and `.env.local` private and outside version control.
+- Use separate secrets for bridge, generic ingestion and AI access.
+- Use demo accounts and read-only scopes wherever available.
+- Use HTTPS/private VPN for remote terminal traffic and restrict firewall access.
+- Back up PostgreSQL and test restoring it. Docker volume persistence is not a backup.
+- Configure retention/partitioning before long-term high-volume tick capture.
+- Price differences are observations, not guaranteed fills or net profit. Consider spread, commission, swaps, slippage, liquidity, latency, rejection rates and contract specifications.
+- Do not infer true one-way latency from receive-minus-broker-clock without synchronized clocks.
+- Do not enable order execution until data integrity, broker permissions, risk controls and independent testing have been reviewed.
+
+## Development checks
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+The GitHub Actions workflow runs Python syntax validation, dependency installation, TypeScript validation, unit tests and a production build.
