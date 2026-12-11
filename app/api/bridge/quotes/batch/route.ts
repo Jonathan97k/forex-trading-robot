@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { upsertBridgeQuote } from "@/lib/bridge-store";
-import { appendMarketTick } from "@/lib/tick-history";
+import { appendMarketTicks } from "@/lib/tick-history";
 import { resolveInstrumentSymbol } from "@/lib/connectors/symbol-mapping";
 
 export const runtime = "nodejs";
@@ -25,8 +25,10 @@ export async function POST(request: NextRequest) {
   catch { return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 }); }
 
   const broker = String(body.broker ?? "").trim().slice(0, 40);
+  const adapterId = String(body.adapterId ?? "mt-bridge").trim().slice(0, 60);
   const rows = body.quotes;
-  if (!broker || !/^[a-zA-Z0-9 _.-]+$/.test(broker) || !Array.isArray(rows) || rows.length < 1 || rows.length > 500) {
+  if (!broker || !/^[a-zA-Z0-9 _.-]+$/.test(broker) ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(adapterId) || !Array.isArray(rows) || rows.length < 1 || rows.length > 500) {
     return NextResponse.json({ error: "Provide a valid broker and between 1 and 500 quote observations." }, { status: 400 });
   }
 
@@ -58,15 +60,13 @@ export async function POST(request: NextRequest) {
 
   let persisted = 0;
   try {
-    for (const row of valid) {
-      const quote = {
-        broker, symbol: row.symbol, pair: row.pair, bid: row.bid, ask: row.ask,
-        brokerTimeMs: row.brokerTimeMs, receivedAtMs, quoteType: "bid_ask" as const,
-      };
-      upsertBridgeQuote(quote);
-      await appendMarketTick(quote);
-      persisted++;
-    }
+    const persistedQuotes = valid.map((row) => ({
+      broker, adapterId, symbol: row.symbol, pair: row.pair, bid: row.bid, ask: row.ask,
+      brokerTimeMs: row.brokerTimeMs, receivedAtMs, quoteType: "bid_ask" as const,
+    }));
+    await appendMarketTicks(persistedQuotes);
+    for (const quote of persistedQuotes) upsertBridgeQuote(quote);
+    persisted = persistedQuotes.length;
   } catch {
     return NextResponse.json({
       accepted: persisted,
@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
     accepted: persisted,
     rejected,
     broker,
+    adapterId,
     receivedAtMs,
     mode: "read-only",
   }, { headers: { "Cache-Control": "no-store" } });
