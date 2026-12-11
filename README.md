@@ -70,7 +70,31 @@ The current EA records each delivered `OnTick` event into a bounded 5,000-observ
 
 For a multi-broker installation that may run more than one app instance, configure PostgreSQL. When `DATABASE_URL` is set, PostgreSQL becomes the source of truth for append-only tick history, latest quotes, connector quote-health counters and adapter heartbeats. This avoids relying on a process-local latest-quote cache for API reads.
 
-1. Create a PostgreSQL database (a managed provider or a local PostgreSQL service is suitable).
+**Local PostgreSQL on Kali/Linux with Docker Compose**
+
+1. Install Docker Engine and the Docker Compose plugin if they are not already installed.
+2. Copy the example environment file and generate a local database password:
+   ```bash
+   cp .env.example .env
+   openssl rand -hex 24
+   ```
+   Put the generated value in `POSTGRES_PASSWORD` inside `.env`.
+3. Start the database:
+   ```bash
+   docker compose up -d postgres
+   ```
+4. Create the Next.js environment file:
+   ```bash
+   cp .env.example .env.local
+   ```
+   Set `DATABASE_URL=postgresql://kelnix:<same-hex-password>@127.0.0.1:5432/kelnix_market` in `.env.local`. Keep `DATABASE_SSL` blank for this local container.
+5. Start Kelnix with `npm run dev`. The app creates its tables on first write.
+
+The Compose database is bound to localhost and stores its data in the named `kelnix_market_data` volume. Back it up; removing the volume destroys the stored data. If port 5432 is already in use, change the host-side port in `compose.yaml` and update `DATABASE_URL`.
+
+**Managed PostgreSQL**
+
+1. Create a PostgreSQL database with a managed provider.
 2. Put its connection string in `.env.local` as `DATABASE_URL`. Set `DATABASE_SSL=require` only when your provider requires TLS; set `DATABASE_POOL_MAX` to a value appropriate for your provider's connection limit.
 3. Restart Kelnix. The app creates the required tables and indexes on first write. The equivalent schema is included in `db/schema.sql`.
 4. Use `GET /api/connectors/health` with the AI-agent bearer token to inspect per-adapter/per-broker quote status and heartbeat status.
