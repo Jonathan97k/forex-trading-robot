@@ -92,7 +92,8 @@ The current bridge recognizes common FX pairs and XAUUSD/XAGUSD. It normalizes c
 Kelnix is designed around adapters rather than a fixed list of brokers. The same normalized quote contract allows broker-specific integrations to be added without changing the analysis engine.
 
 - `GET /api/connectors` returns the connector catalog, implementation status and requirements. A `planned` entry is not a working adapter.
-- `POST /api/connectors/quotes` is the generic read-only ingestion contract for future adapters. It accepts `adapterId`, `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`, authenticated with `CONNECTOR_INGEST_TOKEN`.
+- `POST /api/connectors/quotes` is the generic single-quote ingestion contract for future adapters. It accepts `adapterId`, `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`, authenticated with `CONNECTOR_INGEST_TOKEN`.
+- `POST /api/connectors/quotes/batch` accepts 1–500 observations per request using `{ adapterId, broker, quotes: [{ symbol, bid, ask, brokerTimeMs? }] }`. Each row is validated independently and the response reports accepted/rejected rows. Use bounded batches and retry carefully after storage errors.
 - Existing MT4/MT5 bridges remain supported and retain their existing `MT4_BRIDGE_TOKEN` authentication.
 - New adapters should implement the contract in `lib/connectors/types.ts`, declare their capabilities in `lib/connectors/registry.ts`, translate broker-specific symbols and timestamps, and submit normalized observations to the ingestion endpoint.
 
