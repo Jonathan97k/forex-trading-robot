@@ -62,7 +62,7 @@ Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each b
 - `POST /api/bridge/quotes`: accepts a JSON tick with `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`. Requires `Authorization: Bearer <MT4_BRIDGE_TOKEN>`.
 - `GET /api/bridge/quotes`: returns the latest quote per broker and pair, its server receive time, age and freshness flag.
 
-The current bridge cache is held in the Node.js process memory. It is appropriate for local research while the app process stays running; it is not durable storage and should not be treated as production infrastructure on serverless hosting. A later phase should persist tick history to SQLite/PostgreSQL and add clock-offset/transport-latency calibration.
+The normalized quote cache is held in the Node.js process memory. It is appropriate for local research while one app process stays running; it is not durable storage and should not be treated as production infrastructure on serverless hosting. A later phase should persist tick history to SQLite/PostgreSQL and add clock-offset/transport-latency calibration.
 
 ## Deriv and OANDA setup
 
@@ -75,7 +75,7 @@ Never commit API tokens or bridge secrets. Use local environment variables for l
 
 ## Multi-broker connector architecture
 
-The bridge is not limited to two brokers. Each terminal or data adapter sends quotes with its own `broker` label. The ingestion endpoint stores the latest quote by broker and normalized instrument, so you can attach as many supported MT4/MT5 broker terminals as your computer and network can reliably handle. Use a unique label for every broker/account (for example, `TemplerFX-Demo`, `BrokerB-Demo`, `BrokerC-Demo`). Attach an EA to each symbol chart. The `/bridge` monitor lists all received broker feeds.
+The bridge is not limited to two brokers. Each terminal or data adapter sends quotes with its own `broker` label. The ingestion endpoint stores the latest quote by broker and normalized instrument, so you can attach as many supported MT4/MT5 broker terminals as your computer and network can reliably handle. Use a unique label for every broker/account (for example, `TemplerFX-Demo`, `BrokerB-Demo`, `BrokerC-Demo`). Attach an EA to each symbol chart. The `/bridge` monitor lists all received broker feeds. The AI market snapshot uses the same in-process store, so on a single persistent Node process it sees OANDA and MT4/MT5 bid/ask observations alongside indicative Deriv ticks.
 
 The intended connector model is extensible:
 - Direct broker REST/WebSocket API connector when the broker provides one.
@@ -87,7 +87,7 @@ The current bridge recognizes common FX pairs and XAUUSD/XAGUSD. It normalizes c
 
 ## AI agent integration (read-only)
 
-The scanner exposes a small authenticated REST interface for an external AI agent to inspect broker bridge data. It does not execute trades.
+The scanner exposes a small authenticated REST interface for an external AI agent to inspect normalized market data from OANDA, Deriv public ticks and MT4/MT5 bridge feeds. It does not execute trades.
 
 1. Generate a separate secret and set `AI_AGENT_TOKEN` in `.env.local`. Do not reuse the MT4 bridge token.
 2. Restart the app.
@@ -106,7 +106,7 @@ curl -H "Authorization: Bearer $AI_AGENT_TOKEN" \
   "http://127.0.0.1:3000/api/agent/analyze?maxAgeMs=5000"
 ```
 
-An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. The current AI interface covers quotes received by the MT4/MT5 bridge; Deriv/OANDA connectors are not yet unified into this agent snapshot. That unification, durable tick history, calibrated latency metrics and agent audit logs are subsequent development work.
+An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. OANDA pricing is written into the shared quote store by its server-side connector. Deriv public ticks are forwarded from the browser into the store as indicative observations; they appear in snapshots but are never treated as executable bid/ask quotes. MT4/MT5 quotes are tagged as bid/ask observations. The current store remains process-local and ephemeral; durable tick history, calibrated latency metrics and agent audit logs are subsequent development work.
 
 ## Research cautions
 
