@@ -65,7 +65,18 @@ The current EA records each delivered `OnTick` event into a bounded 5,000-observ
 - `POST /api/bridge/quotes/batch`: accepts `{ broker, quotes: [{ symbol, bid, ask, brokerTimeMs? }] }`, with 1–500 observations per request. It uses the same bridge token and validates each observation. The MT4/MT5 EAs use this endpoint.
 - `GET /api/bridge/quotes`: returns the latest quote per broker and pair, its server receive time, age and freshness flag.
 
-The latest-quote cache is held in Node.js process memory, but incoming MT4/MT5 and OANDA observations are also appended to `TICK_DATA_DIR/ticks.jsonl` (default `./data/ticks.jsonl`). The directory is created automatically. Back up this file and keep it outside Git. This lightweight journal is intended for a single local research instance; it is not a concurrent multi-instance database. Serverless/ephemeral hosting will lose it unless a persistent volume is mounted. Large-scale capture should migrate to SQLite or PostgreSQL with retention and indexing.
+### Persistent PostgreSQL storage
+
+For a multi-broker installation that may run more than one app instance, configure PostgreSQL. When `DATABASE_URL` is set, PostgreSQL becomes the source of truth for append-only tick history, latest quotes, connector quote-health counters and adapter heartbeats. This avoids relying on a process-local latest-quote cache for API reads.
+
+1. Create a PostgreSQL database (a managed provider or a local PostgreSQL service is suitable).
+2. Put its connection string in `.env.local` as `DATABASE_URL`. Set `DATABASE_SSL=require` only when your provider requires TLS; set `DATABASE_POOL_MAX` to a value appropriate for your provider's connection limit.
+3. Restart Kelnix. The app creates the required tables and indexes on first write. The equivalent schema is included in `db/schema.sql`.
+4. Use `GET /api/connectors/health` with the AI-agent bearer token to inspect per-adapter/per-broker quote status and heartbeat status.
+
+The PostgreSQL tables are `market_ticks` (append-only observations), `latest_quotes` (one latest row per broker/instrument), `connector_health` (last quote time and cumulative count) and `connector_heartbeats` (last adapter process heartbeat). Quote batches are written in a database transaction. Keep a database backup and configure retention/partitioning for high-volume feeds; this initial schema does not automatically delete old ticks.
+
+If `DATABASE_URL` is blank, Kelnix uses the local `TICK_DATA_DIR/ticks.jsonl` fallback. That fallback is useful for a single Kali/Linux installation, but it is not a multi-instance database and does not share health state between app processes. Do not assume that a serverless/ephemeral filesystem is persistent.
 
 ## Deriv and OANDA setup
 
@@ -113,7 +124,7 @@ A separate local Python sidecar now connects to cTrader through Spotware's maint
 5. If `CTRADER_ACCESS_TOKEN` is blank, the script prints an authorization URL using the **accounts-only** OAuth scope. Open it, approve access, and paste the authorization code when prompted. The script then discovers the accounts authorized for that token; if there is more than one, choose the intended account ID. The token remains in process memory for that run. To avoid authorizing again after a restart, store a valid accounts-only access token securely in `CTRADER_ACCESS_TOKEN`.
 6. `CTRADER_SYMBOLS` is a comma-separated allowlist of cTrader symbol names (default: `EURUSD,GBPUSD,USDJPY,XAUUSD`). The adapter resolves the account's symbol IDs, retrieves full symbol specifications to obtain price precision, subscribes to spot events, and forwards valid bid/ask updates to `CONNECTOR_INGEST_URL`. Add broker-specific aliases to `BROKER_SYMBOL_MAPPINGS_JSON` where needed.
 
-Start with a demo account. The cTrader sidecar is a long-running local process, separate from the Next.js server; it must remain running to collect quotes. It buffers up to 10,000 observations, flushes batches of up to 100 every 250 ms, and retries failed batches with a short backoff. If the queue fills, oldest pending observations are dropped and logged; a process shutdown also loses any not-yet-forwarded observations. This is bounded best-effort collection, not guaranteed lossless tick capture. The server and sidecar may run on separate machines if the ingestion URL is reachable and protected by TLS/private networking. Keep app secrets and access tokens out of source control and logs. The adapter has not yet been validated against your own cTrader account, and its first live-feed test remains outstanding.
+Start with a demo account. The cTrader sidecar is a long-running local process, separate from the Next.js server; it must remain running to collect quotes. It sends a separate authenticated process heartbeat to the health endpoint. It buffers up to 10,000 observations, flushes batches of up to 100 every 250 ms, and retries failed batches with a short backoff. If the queue fills, oldest pending observations are dropped and logged; a process shutdown also loses any not-yet-forwarded observations. This is bounded best-effort collection, not guaranteed lossless tick capture. The server and sidecar may run on separate machines if the ingestion URL is reachable and protected by TLS/private networking. Keep app secrets and access tokens out of source control and logs. The adapter has not yet been validated against your own cTrader account, and its first live-feed test remains outstanding.
 
 ## Broker-specific symbol mapping
 
@@ -150,6 +161,8 @@ The bridge normalizes common FX pairs and recognizes common symbol prefixes/suff
 Kelnix is designed around adapters rather than a fixed list of brokers. The same normalized quote contract allows broker-specific integrations to be added without changing the analysis engine.
 
 - `GET /api/connectors` returns the connector catalog, implementation status and requirements. A `planned` entry is not a working adapter.
+- `GET /api/connectors/health` (AI-agent token) returns quote freshness and process heartbeat status by adapter and broker. Quote states are `active` (up to 5 seconds), `delayed` (up to 30 seconds), `stale` (up to 2 minutes), and `silent` (older than 2 minutes). A quiet market or inactive symbol can also cause a feed to appear silent; it is not proof that a connection is broken.
+- `POST /api/connectors/heartbeat` accepts `{ adapterId, broker }` using `CONNECTOR_INGEST_TOKEN`. MT4/MT5 EAs send a heartbeat every 15 seconds; the cTrader sidecar sends one alongside its protocol heartbeat.
 - `POST /api/connectors/quotes` is the generic single-quote ingestion contract for future adapters. It accepts `adapterId`, `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`, authenticated with `CONNECTOR_INGEST_TOKEN`.
 - `POST /api/connectors/quotes/batch` accepts 1–500 observations per request using `{ adapterId, broker, quotes: [{ symbol, bid, ask, brokerTimeMs? }] }`. Each row is validated independently and the response reports accepted/rejected rows. Use bounded batches and retry carefully after storage errors.
 - Existing MT4/MT5 bridges remain supported and retain their existing `MT4_BRIDGE_TOKEN` authentication.
