@@ -86,6 +86,34 @@ The intended connector model is extensible:
 - MT5 Expert Advisor adapter for brokers that provide MT5 but no public developer API.
 - Future adapters can implement the same normalized quote contract: broker, symbol, bid, ask, broker timestamp. Broker-specific symbol aliases and contract specifications should be configured per adapter; never assume identical symbols imply identical contract terms.
 
+## Broker-specific symbol mapping
+
+Broker symbol names are not reliable identifiers by themselves. One broker may publish `EURUSD.a`, another `EURUSD`, and a third may use a custom alias. Configure explicit aliases in the server-side `BROKER_SYMBOL_MAPPINGS_JSON` environment variable (also shown in `.env.example`). Example:
+
+```json
+[
+  {
+    "broker": "BrokerA-Demo",
+    "adapterId": "mt5-bridge",
+    "symbol": "EURUSD.a",
+    "instrument": "EUR/USD"
+  },
+  {
+    "broker": "BrokerB-Demo",
+    "symbol": "GOLDmicro",
+    "instrument": "XAU/USD"
+  },
+  {
+    "symbol": "US30.cash",
+    "instrument": "US30"
+  }
+]
+```
+
+Rules match the normalized broker label, optional adapter ID, and symbol. Exact broker+adapter rules take precedence over broker-only or adapter-only rules, followed by global symbol rules. The fallback only converts a six-letter FX code such as `EURUSD` to `EUR/USD`; other symbols remain sanitized labels. Restart the app after changing the environment variable.
+
+**Important:** symbol mapping identifies a naming relationship only. It does not establish equivalent contract size, tick value, pip value, quote precision, trading hours, liquidity, margin, or execution conditions. Those instrument specifications must be verified separately for each broker before calculating comparable costs or considering any trading decision. Do not map two instruments to the same canonical name unless they represent the same underlying instrument.
+
 The bridge normalizes common FX pairs and recognizes common symbol prefixes/suffixes. It also preserves other terminal instruments (indices, metals, energies, crypto and CFDs) using a sanitized symbol label. Different broker aliases for the same underlying instrument still need an explicit per-adapter mapping; identical labels do not guarantee identical contract specifications. The latest-quote cache is process-local. Historical observations are appended to the local JSONL journal described above, but this is not yet a high-throughput historical database or a durable multi-instance service.
 
 ## Universal broker connector framework
