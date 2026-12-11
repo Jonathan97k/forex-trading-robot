@@ -275,6 +275,7 @@ export async function readConnectorHealth(): Promise<ConnectorHealth[]> {
     } finally { client.release(); }
   } else {
     if (!globalHistory.__kelnixHealthRebuilt) {
+      localHealth.clear();
       for (const tick of await readLocalHistoryRows()) recordLocalHealth(tick);
       globalHistory.__kelnixHealthRebuilt = true;
     }
