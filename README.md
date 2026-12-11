@@ -32,7 +32,7 @@ The architecture supports adding additional brokers through adapters. Every brok
 
 ### 1. Requirements
 
-- Kali Linux, Debian, Ubuntu, or another supported Linux distribution.
+- Windows 10/11 (PowerShell 5.1+), Kali Linux, Debian, Ubuntu, or another supported Linux distribution.
 - Git.
 - Node.js 20 or newer and npm.
 - Recommended: 8 GB RAM for local development.
@@ -40,6 +40,29 @@ The architecture supports adding additional brokers through adapters. Every brok
 - Optional broker components: MT4/MT5 terminal and MetaEditor; Python 3.10+ for cTrader sidecar.
 
 ### 2. Clone and install
+
+**Windows 10/11 (PowerShell):**
+
+1. Install [Git for Windows](https://git-scm.com/download/win) and [Node.js 20 LTS or newer](https://nodejs.org/). Reopen PowerShell after installation.
+2. Clone and enter the project folder:
+
+```powershell
+git clone https://github.com/Jonathan97k/forex-trading-robot.git
+cd forex-trading-robot
+.\\scripts\\install-windows.ps1
+```
+
+If PowerShell blocks local scripts, run `Set-ExecutionPolicy -Scope Process Bypass` in that PowerShell window, then rerun the script. The installer checks prerequisites, creates `.env.local` from the example if needed, and installs Node dependencies. Edit `.env.local` in Notepad or VS Code; do not share it.
+
+Start the app with:
+
+```powershell
+.\\scripts\\start-kelnix.ps1
+```
+
+Open `http://127.0.0.1:3000`. For a production build, run `npm run typecheck`, `npm test`, `npm run build`, then `npm run start`. The scripts do not install broker terminals or compile MetaTrader EAs.
+
+**Linux (Kali/Debian/Ubuntu):**
 
 ```bash
 git clone https://github.com/Jonathan97k/forex-trading-robot.git
@@ -75,6 +98,8 @@ Never use a `NEXT_PUBLIC_` prefix for secrets. Never commit `.env`, `.env.local`
 For MT4/MT5-only use, configure `MT4_BRIDGE_TOKEN`. For the health page and AI APIs, also configure `AI_AGENT_TOKEN`. For cTrader, configure `CONNECTOR_INGEST_TOKEN` to the same value in the Next.js server and the sidecar environment.
 
 ### 4. Optional persistent PostgreSQL
+
+On Windows, the simplest supported local PostgreSQL option is Docker Desktop with the WSL 2 backend and Docker Compose. Start Docker Desktop, then run the same `docker compose up -d postgres` command from PowerShell in the repository directory. Alternatively, use a managed PostgreSQL service. The application itself runs natively on Windows; Docker is only needed for the optional local database.
 
 For one local development process, Kelnix can use the JSONL fallback at `TICK_DATA_DIR/ticks.jsonl`. For multiple app instances or persistent shared storage, use PostgreSQL.
 
@@ -179,6 +204,8 @@ OANDA credentials remain server-side. Never add them to browser code or a `NEXT_
 
 5. If `CTRADER_ACCESS_TOKEN` is blank, the script prints an accounts-only OAuth URL and prompts for authorization. Select the intended account if more than one is returned. Keep the sidecar process running.
 
+On Windows PowerShell, create and run the Python sidecar environment with `py -3 -m venv .venv-ctrader`, then `.\\.venv-ctrader\\Scripts\\python.exe -m pip install -r ctrader/requirements.txt`. Set the required cTrader and ingestion variables in the PowerShell session or use a protected environment manager before running `.\\.venv-ctrader\\Scripts\\python.exe ctrader/kelnix_ctrader_quotes.py`. Do not print or commit secrets.
+
 The sidecar is separate from Next.js and needs network access to the Kelnix ingestion endpoint. It has not yet been validated with your approved app and demo account. It buffers a bounded number of observations; it is not guaranteed lossless.
 
 ## Broker symbol mapping
@@ -259,6 +286,10 @@ Adapter process heartbeat is considered connected when received within 30 second
 - Price differences are observations, not guaranteed fills or net profit. Consider spread, commission, swaps, slippage, liquidity, latency, rejection rates and contract specifications.
 - Do not infer true one-way latency from receive-minus-broker-clock without synchronized clocks.
 - Do not enable order execution until data integrity, broker permissions, risk controls and independent testing have been reviewed.
+
+## First-run setup wizard
+
+Open `/setup` after starting Kelnix. It checks the Node runtime, PostgreSQL reachability and whether optional adapter secrets are present. It never returns secret values. A missing optional token is not an application failure; configure only the adapters you intend to use. This diagnostic does not verify broker login or prove live quote ingestion.
 
 ## Development checks
 
