@@ -84,7 +84,36 @@ The intended connector model is extensible:
 - Direct broker REST/WebSocket API connector when the broker provides one.
 - MT4 Expert Advisor adapter for brokers that provide MT4 but no public developer API.
 - MT5 Expert Advisor adapter for brokers that provide MT5 but no public developer API.
-- Future adapters can implement the same normalized quote contract: broker, symbol, bid, ask, broker timestamp. Broker-specific symbol aliases and contract specifications should be configured per adapter; never assume identical symbols imply identical contract terms.
+- cTrader uses the local sidecar in `ctrader/` and the same normalized quote ingestion contract. Other adapters can implement broker-specific APIs as needed. Broker-specific symbol aliases and contract specifications should be configured per adapter; never assume identical symbols imply identical contract terms.
+
+## cTrader Open API quote adapter
+
+A separate local Python sidecar now connects to cTrader through Spotware's maintained `ctrader-open-api` SDK and forwards read-only spot quotes into the same Kelnix connector ingestion endpoint. It does not place, modify, or close orders.
+
+### Setup
+
+1. Register a cTrader Open API application in the [official Open API portal](https://openapi.ctrader.com/). Add the exact redirect URI to the application and wait for Spotware approval.
+2. Set the cTrader values in `.env.local` (see `.env.example`): `CTRADER_CLIENT_ID`, `CTRADER_CLIENT_SECRET`, `CTRADER_REDIRECT_URI`, `CTRADER_ENV=demo`, `CTRADER_BROKER_LABEL`, and `CTRADER_SYMBOLS`. Set `CONNECTOR_INGEST_TOKEN` to a separate long random secret; the Kelnix server must use the same value.
+3. Start the Kelnix app in one terminal. In another terminal, install the sidecar dependencies:
+
+   ```bash
+   python3 -m venv .venv-ctrader
+   .venv-ctrader/bin/pip install -r ctrader/requirements.txt
+   ```
+
+4. Load the environment and start the adapter:
+
+   ```bash
+   set -a
+   source .env.local
+   set +a
+   .venv-ctrader/bin/python ctrader/kelnix_ctrader_quotes.py
+   ```
+
+5. If `CTRADER_ACCESS_TOKEN` is blank, the script prints an authorization URL using the **accounts-only** OAuth scope. Open it, approve access, and paste the authorization code when prompted. The script then discovers the accounts authorized for that token; if there is more than one, choose the intended account ID. The token remains in process memory for that run. To avoid authorizing again after a restart, store a valid accounts-only access token securely in `CTRADER_ACCESS_TOKEN`.
+6. `CTRADER_SYMBOLS` is a comma-separated allowlist of cTrader symbol names (default: `EURUSD,GBPUSD,USDJPY,XAUUSD`). The adapter resolves the account's symbol IDs, retrieves full symbol specifications to obtain price precision, subscribes to spot events, and forwards valid bid/ask updates to `CONNECTOR_INGEST_URL`. Add broker-specific aliases to `BROKER_SYMBOL_MAPPINGS_JSON` where needed.
+
+Start with a demo account. The cTrader sidecar is a long-running local process, separate from the Next.js server; it must remain running to collect quotes. The server and sidecar may run on separate machines if the ingestion URL is reachable and protected by TLS/private networking. Keep app secrets and access tokens out of source control and logs. The adapter has not yet been validated against your own cTrader account, and its first live-feed test remains outstanding.
 
 ## Broker-specific symbol mapping
 
@@ -134,14 +163,14 @@ Kelnix is designed around adapters rather than a fixed list of brokers. The same
 | MT5 broker, even without public API | Kelnix MT5 Expert Advisor | Available |
 | OANDA API | Native REST connector | Available |
 | Deriv public prices | WebSocket feed | Available; indicative only |
-| cTrader | Official Open API adapter | Planned |
+| cTrader | Spotware OpenApiPy sidecar, accounts-only OAuth, live spot subscriptions | Available; account setup and live validation required |
 | FIX-enabled broker | FIX market-data session | Requires broker entitlement and credentials |
 | Other REST/WebSocket broker | Custom native adapter | Planned |
 | Desktop platform without API | Approved terminal plugin/UI adapter | Planned |
 
 A broker does not need to publish a public API if it exposes a supported terminal such as MT4/MT5. For other platforms, we need a permitted integration surface: official API, FIX session, plugin/SDK, or a user-authorized local interface. We will not bypass authentication, scrape passwords, defeat platform protections, or promise connectivity where a broker exposes no lawful/technical access path.
 
-The generic ingestion endpoint is an adapter boundary, not proof that every catalog entry is implemented. Each new adapter must be built and tested against its broker/platform. Quote ingestion remains read-only; no order-placement interface is included.
+The generic ingestion endpoint is an adapter boundary, not proof that every catalog entry is implemented. Each adapter must be configured and tested against its broker/platform before its data is relied upon. Quote ingestion remains read-only; no order-placement interface is included.
 
 ## AI agent integration (read-only)
 
