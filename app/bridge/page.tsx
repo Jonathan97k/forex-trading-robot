@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 type Quote = {
   broker: string;
+  adapterId?: string;
   symbol: string;
   pair: string;
   bid: number;
@@ -39,17 +40,18 @@ export default function BridgeMonitorPage() {
   return (
     <main style={{ maxWidth: 1050, margin: "40px auto", padding: 24, color: "#edf3f8", fontFamily: "Arial, sans-serif" }}>
       <a href="/" style={{ color: "#32d49a" }}>← Back to scanner</a>
-      <h1 style={{ marginBottom: 8 }}>MT4 / MT5 bridge monitor</h1>
-      <p style={{ color: "#91a1b1" }}>Read-only quotes forwarded by broker terminals to the local Kelnix scanner.</p>
+      <h1 style={{ marginBottom: 8 }}>Multi-broker quote monitor</h1>
+      <p style={{ color: "#91a1b1" }}>Read-only market observations received from all connected broker adapters.</p>
       {error && <p role="alert" style={{ color: "#ff9b8e" }}>{error}</p>}
       <div style={{ overflowX: "auto", border: "1px solid #263747", borderRadius: 10 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650 }}>
           <thead><tr style={{ background: "#14212e", textAlign: "left" }}>
-            {["Broker", "Pair", "Bid", "Ask", "Spread", "Last received", "Status"].map((h) => <th key={h} style={{ padding: 13 }}>{h}</th>)}
+            {["Broker", "Adapter", "Instrument", "Bid", "Ask", "Spread", "Last received", "Status"].map((h) => <th key={h} style={{ padding: 13 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {data.quotes.map((q) => <tr key={q.broker + q.pair} style={{ borderTop: "1px solid #263747" }}>
               <td style={{ padding: 13 }}>{q.broker}</td>
+              <td>{q.adapterId ?? "legacy-feed"}</td>
               <td>{q.pair}</td>
               <td>{q.bid.toFixed(q.pair.includes("JPY") ? 3 : 5)}</td>
               <td>{q.ask.toFixed(q.pair.includes("JPY") ? 3 : 5)}</td>
@@ -57,7 +59,7 @@ export default function BridgeMonitorPage() {
               <td>{(q.ageMs / 1000).toFixed(1)}s ago</td>
               <td style={{ color: q.fresh ? "#32d49a" : "#e5b65d" }}>{q.fresh ? "FRESH" : "STALE"}</td>
             </tr>)}
-            {!data.quotes.length && <tr><td colSpan={7} style={{ padding: 22, color: "#91a1b1" }}>No terminal quotes received yet. Install the Kelnix EA and connect a demo terminal.</td></tr>}
+            {!data.quotes.length && <tr><td colSpan={8} style={{ padding: 22, color: "#91a1b1" }}>No quotes received yet. Configure a supported broker adapter and connect a demo account.</td></tr>}
           </tbody>
         </table>
       </div>
