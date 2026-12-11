@@ -50,15 +50,15 @@ The architecture supports adding additional brokers through adapters. Every brok
 ```powershell
 git clone https://github.com/Jonathan97k/forex-trading-robot.git
 cd forex-trading-robot
-.\\scripts\\install-windows.ps1
+.\\install-windows.bat
 ```
 
-If PowerShell blocks local scripts, run `Set-ExecutionPolicy -Scope Process Bypass` in that PowerShell window, then rerun the script. The installer checks prerequisites, creates `.env.local` from the example if needed, and installs Node dependencies. Edit `.env.local` in Notepad or VS Code; do not share it.
+The batch launcher invokes the setup script with a process-only execution-policy bypass; it does not change the machine-wide policy. You can also run `scripts\\install-windows.ps1` directly from PowerShell. The installer checks prerequisites, creates `.env.local` from the example if needed, and installs Node dependencies. Edit `.env.local` in Notepad or VS Code; do not share it.
 
 Start the app with:
 
 ```powershell
-.\\scripts\\start-kelnix.ps1
+.\\start-kelnix.bat
 ```
 
 Open `http://127.0.0.1:3000`. For a production build, run `npm run typecheck`, `npm test`, `npm run build`, then `npm run start`. The scripts do not install broker terminals or compile MetaTrader EAs.
