@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   upsertBridgeQuote({
     broker, symbol, pair, bid, ask,
     brokerTimeMs: Number.isFinite(brokerTimeMs) && brokerTimeMs > 0 ? brokerTimeMs : null,
-    receivedAtMs,
+    receivedAtMs, quoteType: "bid_ask",
   });
   return NextResponse.json({ accepted: true, pair, broker, receivedAtMs }, {
     headers: { "Cache-Control": "no-store" },
