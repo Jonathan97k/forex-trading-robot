@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({
-      error: "Tick history could not be read. Check TICK_DATA_DIR and persistent disk permissions.",
+      error: "Tick history could not be read. Check PostgreSQL connectivity or local storage permissions.",
     }, { status: 500 });
   }
 }
