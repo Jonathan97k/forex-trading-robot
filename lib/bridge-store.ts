@@ -1,5 +1,6 @@
 export type BridgeQuote = {
   broker: string;
+  adapterId?: string;
   symbol: string;
   pair: string;
   bid: number;
