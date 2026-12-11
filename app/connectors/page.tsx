@@ -22,21 +22,29 @@ const CONNECTORS: Connector[] = [
 const statusText = (status: Connector["status"]) => status === "available" ? "ADAPTER AVAILABLE" : status === "planned" ? "ROADMAP" : "BROKER ACCESS REQUIRED";
 
 export default function ConnectorsPage() {
+  const [catalog, setCatalog] = useState<Connector[]>(CONNECTORS);
   const [selectedId, setSelectedId] = useState("mt5-bridge");
   const [filter, setFilter] = useState("all");
-  const [copied, setCopied] = useState("");
-  const selected = CONNECTORS.find((item) => item.id === selectedId) ?? CONNECTORS[0];
-  const visible = useMemo(() => CONNECTORS.filter((item) => filter === "all" || item.status === filter), [filter]);
 
-  async function copy(value: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(label);
-      window.setTimeout(() => setCopied(""), 1800);
-    } catch {
-      setCopied("Clipboard unavailable — select and copy the text manually.");
-    }
-  }
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/connectors", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Connector catalog unavailable");
+        const payload = await response.json();
+        if (!cancelled && Array.isArray(payload.connectors)) {
+          setCatalog(payload.connectors as Connector[]);
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  const selected = catalog.find((item) => item.id === selectedId) ?? catalog[0];
+  const visible = useMemo(
+    () => catalog.filter((item) => filter === "all" || item.status === filter),
+    [catalog, filter]
+  );
 
   return (
     <main className="control-shell">
