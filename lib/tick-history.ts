@@ -15,6 +15,8 @@ const globalHistory = globalThis as typeof globalThis & {
   __kelnixPgPool?: Pool;
   __kelnixPgReady?: Promise<void>;
   __kelnixConnectorHealth?: Map<string, { adapterId: string; broker: string; lastQuoteAtMs: number; quoteCount: number; latestSymbol: string }>;
+  __kelnixLatestRebuilt?: boolean;
+  __kelnixHealthRebuilt?: boolean;
 };
 let writeQueue = globalHistory.__kelnixTickWrite ?? Promise.resolve();
 globalHistory.__kelnixTickWrite = writeQueue;
@@ -37,7 +39,7 @@ function getPool() {
       max: Number(process.env.DATABASE_POOL_MAX || 10),
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 8000,
-      ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: false } : undefined,
+      ssl: process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: true } : undefined,
     });
     globalHistory.__kelnixPgPool.on("error", (error) => console.error("Kelnix PostgreSQL pool error:", error.message));
   }
@@ -236,20 +238,18 @@ export async function readLatestMarketQuotes(): Promise<BridgeQuote[]> {
         receivedAtMs: Number(row.receivedAtMs) })) as BridgeQuote[];
     } finally { client.release(); }
   }
-  const history = await readLocalHistoryRows();
-  const latest = new Map<string, BridgeQuote>();
-  for (const tick of history) {
-    const key = `${tick.broker.toLowerCase()}|${tick.pair.toUpperCase()}`;
-    const previous = latest.get(key);
-    if (!previous || tick.receivedAtMs >= previous.receivedAtMs) latest.set(key, tick);
+  const { getBridgeQuotes, upsertBridgeQuote } = await import("@/lib/bridge-store");
+  if (!globalHistory.__kelnixLatestRebuilt) {
+    const latest = new Map<string, BridgeQuote>();
+    for (const tick of await readLocalHistoryRows()) {
+      const key = `${tick.broker.toLowerCase()}|${tick.pair.toUpperCase()}`;
+      const previous = latest.get(key);
+      if (!previous || tick.receivedAtMs >= previous.receivedAtMs) latest.set(key, tick);
+    }
+    for (const quote of latest.values()) upsertBridgeQuote(quote);
+    globalHistory.__kelnixLatestRebuilt = true;
   }
-  const { getBridgeQuotes } = await import("@/lib/bridge-store");
-  for (const quote of getBridgeQuotes()) {
-    const key = `${quote.broker.toLowerCase()}|${quote.pair.toUpperCase()}`;
-    const previous = latest.get(key);
-    if (!previous || quote.receivedAtMs >= previous.receivedAtMs) latest.set(key, quote);
-  }
-  return [...latest.values()];
+  return getBridgeQuotes();
 }
 
 function healthStatus(ageMs: number): ConnectorHealth["status"] {
@@ -274,22 +274,11 @@ export async function readConnectorHealth(): Promise<ConnectorHealth[]> {
       records = result.rows.map((row) => ({ ...row, lastQuoteAtMs: Number(row.lastQuoteAtMs), quoteCount: Number(row.quoteCount) }));
     } finally { client.release(); }
   } else {
-    const fromJournal = new Map<string, { adapterId: string; broker: string; lastQuoteAtMs: number; quoteCount: number; latestSymbol: string }>();
-    for (const tick of await readLocalHistoryRows()) {
-      const key = `${tick.adapterId.toLowerCase()}|${tick.broker.toLowerCase()}`;
-      const previous = fromJournal.get(key);
-      fromJournal.set(key, {
-        adapterId: tick.adapterId, broker: tick.broker,
-        lastQuoteAtMs: Math.max(previous?.lastQuoteAtMs ?? 0, tick.receivedAtMs),
-        quoteCount: (previous?.quoteCount ?? 0) + 1,
-        latestSymbol: !previous || tick.receivedAtMs >= previous.lastQuoteAtMs ? tick.symbol : previous.latestSymbol,
-      });
+    if (!globalHistory.__kelnixHealthRebuilt) {
+      for (const tick of await readLocalHistoryRows()) recordLocalHealth(tick);
+      globalHistory.__kelnixHealthRebuilt = true;
     }
-    for (const [key, value] of localHealth) {
-      const previous = fromJournal.get(key);
-      if (!previous || value.lastQuoteAtMs > previous.lastQuoteAtMs) fromJournal.set(key, value);
-    }
-    records = [...fromJournal.values()];
+    records = [...localHealth.values()];
   }
   return records.map((record) => {
     const ageMs = Math.max(0, now - record.lastQuoteAtMs);
