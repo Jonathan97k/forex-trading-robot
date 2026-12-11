@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBridgeQuotes } from "@/lib/bridge-store";
+import { readLatestMarketQuotes } from "@/lib/tick-history";
 import { authorizeAgent } from "@/lib/agent-auth";
 
 export const runtime = "nodejs";
@@ -10,8 +10,11 @@ export async function GET(request: NextRequest) {
   if (denied) return denied;
   const now = Date.now();
   const maxAgeMs = Math.min(30000, Math.max(500, Number(request.nextUrl.searchParams.get("maxAgeMs")) || 5000));
-  const grouped = new Map<string, ReturnType<typeof getBridgeQuotes>>();
-  for (const quote of getBridgeQuotes()) {
+  let latestQuotes;
+  try { latestQuotes = await readLatestMarketQuotes(); }
+  catch { return NextResponse.json({ error: "Market storage is unavailable." }, { status: 503 }); }
+  const grouped = new Map<string, typeof latestQuotes>();
+  for (const quote of latestQuotes) {
     if (quote.quoteType === "indicative" || now - quote.receivedAtMs > maxAgeMs) continue;
     const list = grouped.get(quote.pair) ?? [];
     list.push(quote);
