@@ -11,16 +11,19 @@ function safeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 export async function POST(request: NextRequest) {
-  const expected = process.env.CONNECTOR_INGEST_TOKEN;
-  if (!expected) return NextResponse.json({ error: "Connector ingestion is not configured." }, { status: 503 });
-  const authorization = request.headers.get("authorization") ?? "";
-  const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!safeEqual(supplied, expected)) return NextResponse.json({ error: "Unauthorized connector heartbeat." }, { status: 401 });
   let body: Record<string, unknown>;
   try { body = await request.json() as Record<string, unknown>; }
   catch { return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 }); }
   const adapterId = String(body.adapterId ?? "").trim().slice(0, 60);
   const broker = String(body.broker ?? "").trim().slice(0, 60);
+  const authorization = request.headers.get("authorization") ?? "";
+  const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  const isTerminalBridge = adapterId === "mt4-bridge" || adapterId === "mt5-bridge";
+  const expected = isTerminalBridge
+    ? process.env.MT4_BRIDGE_TOKEN
+    : process.env.CONNECTOR_INGEST_TOKEN;
+  if (!expected) return NextResponse.json({ error: "Connector heartbeat authentication is not configured." }, { status: 503 });
+  if (!safeEqual(supplied, expected)) return NextResponse.json({ error: "Unauthorized connector heartbeat." }, { status: 401 });
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(adapterId) ||
       !/^[a-zA-Z0-9][a-zA-Z0-9 _.-]*$/.test(broker)) {
     return NextResponse.json({ error: "Invalid adapterId or broker label." }, { status: 400 });
