@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     }
     const row = entry as Record<string, unknown>;
     const symbol = String(row.symbol ?? "").trim().slice(0, 30);
-    const pair = resolveInstrumentSymbol({ symbol, broker });
+    const pair = resolveInstrumentSymbol({ symbol, broker, adapterId });
     const bid = Number(row.bid), ask = Number(row.ask);
     const rawTime = row.brokerTimeMs == null ? null : Number(row.brokerTimeMs);
     if (!pair || !Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask < bid ||
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       accepted: persisted,
       rejected,
-      error: "Batch persistence was interrupted. The terminal should retry; timestamped duplicate observations are deduplicated where possible.",
+      error: "Batch persistence was interrupted. The terminal should retry; duplicate observations may be stored again if the server committed before the connection failed.",
     }, { status: 507 });
   }
 
