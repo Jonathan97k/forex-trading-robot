@@ -174,34 +174,42 @@ def send_heartbeat() -> None:
 def on_message_received(_client: Client, message: Any) -> None:
     try:
         if message.payloadType == ProtoOAApplicationAuthRes().payloadType:
-            if state["account_id"] is not None:
-                authorize_account(state["account_id"])
-            else:
-                request = ProtoOAGetAccountListByAccessTokenReq()
-                request.accessToken = TOKEN
-                client.send(request).addErrback(on_error)
+            request = ProtoOAGetAccountListByAccessTokenReq()
+            request.accessToken = TOKEN
+            client.send(request).addErrback(on_error)
             return
 
         if message.payloadType == ProtoOAGetAccountListByAccessTokenRes().payloadType:
             response = Protobuf.extract(message)
             accounts = list(getattr(response, "ctidTraderAccount", []))
-            if not accounts:
-                log.error("No cTrader accounts are authorized for this cTID token.")
+            eligible = [
+                account for account in accounts
+                if bool(getattr(account, "isLive", False)) == (ENVIRONMENT == "live")
+            ]
+            if not eligible:
+                log.error("No %s cTrader accounts are authorized for this token.", ENVIRONMENT)
                 reactor.stop()
                 return
-            print("\nAuthorized cTrader accounts:")
-            for account in accounts:
+            print("\nAuthorized %s cTrader accounts:" % ENVIRONMENT)
+            for account in eligible:
                 account_id = int(getattr(account, "ctidTraderAccountId", 0))
-                live = bool(getattr(account, "isLive", False))
-                print(f"  {account_id} ({'live' if live else 'demo'})")
-            if len(accounts) == 1:
-                selected_id = int(getattr(accounts[0], "ctidTraderAccountId"))
+                print(f"  {account_id}")
+            if ACCOUNT_ID:
+                selected_id = int(ACCOUNT_ID)
+                if selected_id not in {
+                    int(getattr(account, "ctidTraderAccountId", 0)) for account in eligible
+                }:
+                    log.error("CTRADER_ACCOUNT_ID is not an authorized %s account.", ENVIRONMENT)
+                    reactor.stop()
+                    return
+            elif len(eligible) == 1:
+                selected_id = int(getattr(eligible[0], "ctidTraderAccountId"))
             else:
                 selected_id = int(input("Enter the cTrader account ID to connect: ").strip())
                 if selected_id not in {
-                    int(getattr(account, "ctidTraderAccountId", 0)) for account in accounts
+                    int(getattr(account, "ctidTraderAccountId", 0)) for account in eligible
                 }:
-                    log.error("Selected account ID is not in the authorized account list.")
+                    log.error("Selected account ID is not an authorized %s account.", ENVIRONMENT)
                     reactor.stop()
                     return
             authorize_account(selected_id)
