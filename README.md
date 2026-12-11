@@ -10,6 +10,8 @@ A read-only forex market-data research dashboard. It currently compares Deriv pu
 - MT5 quote bridge: an Expert Advisor forwards broker bid/ask observations to the scanner.
 - Separate live bridge monitor at `/bridge`.
 - Bid/ask comparison, estimated costs and an opportunity log for the existing Deriv/OANDA comparison.
+- Append-only local tick history for MT4/MT5 and OANDA observations.
+- Authenticated historical tick query for AI research tools.
 - Read-only by design: no order placement or real-money execution.
 
 ## Local setup on Kali Linux / Linux
@@ -62,7 +64,7 @@ Attach one EA instance per chart/symbol. Use a distinct `BrokerLabel` for each b
 - `POST /api/bridge/quotes`: accepts a JSON tick with `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`. Requires `Authorization: Bearer <MT4_BRIDGE_TOKEN>`.
 - `GET /api/bridge/quotes`: returns the latest quote per broker and pair, its server receive time, age and freshness flag.
 
-The normalized quote cache is held in the Node.js process memory. It is appropriate for local research while one app process stays running; it is not durable storage and should not be treated as production infrastructure on serverless hosting. A later phase should persist tick history to SQLite/PostgreSQL and add clock-offset/transport-latency calibration.
+The latest-quote cache is held in Node.js process memory, but incoming MT4/MT5 and OANDA observations are also appended to `TICK_DATA_DIR/ticks.jsonl` (default `./data/ticks.jsonl`). The directory is created automatically. Back up this file and keep it outside Git. This lightweight journal is intended for a single local research instance; it is not a concurrent multi-instance database. Serverless/ephemeral hosting will lose it unless a persistent volume is mounted. Large-scale capture should migrate to SQLite or PostgreSQL with retention and indexing.
 
 ## Deriv and OANDA setup
 
@@ -95,6 +97,7 @@ The scanner exposes a small authenticated REST interface for an external AI agen
 4. Available endpoints:
    - `GET /api/agent/market-snapshot` — latest broker quotes, quote ages, freshness and explicit read-only safety metadata.
    - `GET /api/agent/analyze?maxAgeMs=5000` — pairwise bid/ask comparisons across all currently fresh executable bid/ask sources (OANDA and MT4/MT5). Indicative Deriv public ticks are deliberately excluded from executable comparisons.
+   - `GET /api/agent/history?limit=1000&pair=EUR/USD` — recent persisted observations; supports `sinceMs`, `untilMs`, `broker`, `pair`, and `limit` filters.
 5. Send `Authorization: Bearer <AI_AGENT_TOKEN>` with each request.
 
 Example:
@@ -106,7 +109,7 @@ curl -H "Authorization: Bearer $AI_AGENT_TOKEN" \
   "http://127.0.0.1:3000/api/agent/analyze?maxAgeMs=5000"
 ```
 
-An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. OANDA pricing is written into the shared quote store by its server-side connector. Deriv public ticks are forwarded from the browser into the store as indicative observations; they appear in snapshots but are never treated as executable bid/ask quotes. MT4/MT5 quotes are tagged as bid/ask observations. The current store remains process-local and ephemeral; durable tick history, calibrated latency metrics and agent audit logs are subsequent development work.
+An AI agent can use these read-only endpoints as tools to summarize feed health, compare observations, flag stale or asynchronous quotes, retrieve historical observations, and produce research reports. It must not describe gross quote differences as guaranteed profit or place orders. OANDA pricing is written into the shared quote store by its server-side connector. Deriv public ticks are forwarded from the browser into the store as indicative observations; they appear in snapshots but are never treated as executable bid/ask quotes. MT4/MT5 quotes are tagged as bid/ask observations. The latest-quote cache remains process-local. The JSONL journal provides local persistence for OANDA and MT4/MT5 observations; Deriv browser-forwarded indicative ticks are not yet included in the journal. Calibrated latency metrics and agent audit logs remain subsequent development work.
 
 ## Research cautions
 
