@@ -87,6 +87,32 @@ The intended connector model is extensible:
 
 The current bridge recognizes common FX pairs and XAUUSD/XAGUSD. It normalizes common symbol prefixes/suffixes, but unusual broker symbols need an explicit mapping before use. The latest-quote cache is process-local. Historical observations are appended to the local JSONL journal described above, but this is not yet a high-throughput historical database or a durable multi-instance service.
 
+## Universal broker connector framework
+
+Kelnix is designed around adapters rather than a fixed list of brokers. The same normalized quote contract allows broker-specific integrations to be added without changing the analysis engine.
+
+- `GET /api/connectors` returns the connector catalog, implementation status and requirements. A `planned` entry is not a working adapter.
+- `POST /api/connectors/quotes` is the generic read-only ingestion contract for future adapters. It accepts `adapterId`, `broker`, `symbol`, `bid`, `ask`, and optional `brokerTimeMs`, authenticated with `CONNECTOR_INGEST_TOKEN`.
+- Existing MT4/MT5 bridges remain supported and retain their existing `MT4_BRIDGE_TOKEN` authentication.
+- New adapters should implement the contract in `lib/connectors/types.ts`, declare their capabilities in `lib/connectors/registry.ts`, translate broker-specific symbols and timestamps, and submit normalized observations to the ingestion endpoint.
+
+### Connectivity strategy and realistic limits
+
+| Broker/platform access | Kelnix connection method | Current status |
+| --- | --- | --- |
+| MT4 broker, even without public API | Kelnix MT4 Expert Advisor | Available |
+| MT5 broker, even without public API | Kelnix MT5 Expert Advisor | Available |
+| OANDA API | Native REST connector | Available |
+| Deriv public prices | WebSocket feed | Available; indicative only |
+| cTrader | Official Open API adapter | Planned |
+| FIX-enabled broker | FIX market-data session | Requires broker entitlement and credentials |
+| Other REST/WebSocket broker | Custom native adapter | Planned |
+| Desktop platform without API | Approved terminal plugin/UI adapter | Planned |
+
+A broker does not need to publish a public API if it exposes a supported terminal such as MT4/MT5. For other platforms, we need a permitted integration surface: official API, FIX session, plugin/SDK, or a user-authorized local interface. We will not bypass authentication, scrape passwords, defeat platform protections, or promise connectivity where a broker exposes no lawful/technical access path.
+
+The generic ingestion endpoint is an adapter boundary, not proof that every catalog entry is implemented. Each new adapter must be built and tested against its broker/platform. Quote ingestion remains read-only; no order-placement interface is included.
+
 ## AI agent integration (read-only)
 
 The scanner exposes a small authenticated REST interface for an external AI agent to inspect normalized market data from OANDA, Deriv public ticks and MT4/MT5 bridge feeds. It does not execute trades.
