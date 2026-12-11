@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { upsertBridgeQuote } from "@/lib/bridge-store";
 import { appendMarketTick } from "@/lib/tick-history";
+import { resolveInstrumentSymbol } from "@/lib/connectors/symbol-mapping";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,11 +13,7 @@ function safeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
-function normalizeInstrument(value: string): string {
-  const clean = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!clean || clean.length > 30) return "";
-  return /^[A-Z]{6}$/.test(clean) ? clean.slice(0, 3) + "/" + clean.slice(3) : clean;
-}
+
 
 export async function POST(request: NextRequest) {
   const expected = process.env.CONNECTOR_INGEST_TOKEN;
@@ -49,7 +46,7 @@ export async function POST(request: NextRequest) {
     }
     const row = item as Record<string, unknown>;
     const symbol = String(row.symbol ?? "").trim().slice(0, 30);
-    const instrument = normalizeInstrument(symbol);
+    const instrument = resolveInstrumentSymbol({ symbol, broker, adapterId });
     const bid = Number(row.bid);
     const ask = Number(row.ask);
     const brokerTimeMs = row.brokerTimeMs == null ? null : Number(row.brokerTimeMs);
