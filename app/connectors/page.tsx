@@ -11,7 +11,10 @@ export default function ConnectorsPage() {
     <main style={{ maxWidth: 1080, margin: "0 auto", padding: "40px 24px", color: "var(--foreground, #e5e7eb)" }}>
       <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
         <Link href="/" style={{ color: "inherit", textDecoration: "none", fontWeight: 700 }}>KELNIX MARKET INTELLIGENCE</Link>
-        <Link href="/bridge" style={{ color: "inherit" }}>Live quote bridge →</Link>
+        <div style={{ display: "flex", gap: 16 }}>
+          <Link href="/connectors/health" style={{ color: "inherit" }}>Connector health →</Link>
+          <Link href="/bridge" style={{ color: "inherit" }}>Live quote monitor →</Link>
+        </div>
       </nav>
       <header style={{ marginBottom: 28 }}>
         <p style={{ letterSpacing: ".14em", fontSize: 12, opacity: .7 }}>CONNECTIVITY CONTROL PLANE</p>
@@ -48,7 +51,8 @@ export default function ConnectorsPage() {
       </aside>
       <footer style={{ display: "flex", gap: 18, marginTop: 28, fontSize: 13 }}>
         <Link href="/">Market dashboard</Link>
-        <Link href="/bridge">Bridge monitor</Link>
+        <Link href="/bridge">Quote monitor</Link>
+        <Link href="/connectors/health">Connector health</Link>
         <a href="/api/connectors">Connector catalog API</a>
       </footer>
     </main>
