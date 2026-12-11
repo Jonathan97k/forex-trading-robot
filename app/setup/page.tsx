@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 
 type SetupReport = {
@@ -20,7 +20,7 @@ const secretLabels: Record<string, string> = {
   ctrader: "cTrader application credentials",
 };
 
-function Status({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+function Status({ ok, children }: { ok: boolean; children: ReactNode }) {
   return <span className={ok ? "setup-status good" : "setup-status pending"}>{ok ? "READY" : "ACTION NEEDED"} · {children}</span>;
 }
 
