@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
   const maxAgeMs = Math.min(30000, Math.max(500, Number(request.nextUrl.searchParams.get("maxAgeMs")) || 5000));
   const grouped = new Map<string, ReturnType<typeof getBridgeQuotes>>();
   for (const quote of getBridgeQuotes()) {
-    if (now - quote.receivedAtMs > maxAgeMs) continue;
+    if (quote.quoteType === "indicative" || now - quote.receivedAtMs > maxAgeMs) continue;
     const list = grouped.get(quote.pair) ?? [];
     list.push(quote);
     grouped.set(quote.pair, list);
