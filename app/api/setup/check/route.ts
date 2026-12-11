@@ -29,7 +29,8 @@ export async function GET() {
   const configured = {
     mt4Mt5Bridge: Boolean(process.env.MT4_BRIDGE_TOKEN?.trim()),
     aiAgent: Boolean(process.env.AI_AGENT_TOKEN?.trim()),
-    aiChat: Boolean(process.env.AI_CHAT_BASE_URL?.trim() && process.env.AI_CHAT_MODEL?.trim()),
+    geminiAgent: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    assistantRepairEnabled: process.env.ASSISTANT_REPAIR_ENABLED === "true",
     genericIngestion: Boolean(process.env.CONNECTOR_INGEST_TOKEN?.trim()),
     oanda: Boolean(process.env.OANDA_ACCOUNT_ID?.trim() && process.env.OANDA_API_TOKEN?.trim()),
     ctrader: Boolean(process.env.CTRADER_CLIENT_ID?.trim() && process.env.CTRADER_CLIENT_SECRET?.trim() && process.env.CTRADER_REDIRECT_URI?.trim()),
