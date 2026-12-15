@@ -36,10 +36,10 @@ function loadProjectEnv() {
   const file = path.join(ROOT, '.env.local');
   const env = { ...process.env };
   if (!fs.existsSync(file)) return env;
-  for (const raw of fs.readFileSync(file, 'utf8').split(/\\r?\\n/)) {
+  for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)$/);
+    const match = line.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
     if (!match || env[match[1]] !== undefined) continue;
     let value = match[2].trim();
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
@@ -51,7 +51,7 @@ function loadProjectEnv() {
 function pythonVersion() {
   const result = spawnSync(python, isWindows ? ['-3', '--version'] : ['--version'], { cwd: ROOT, encoding: 'utf8', shell: isWindows });
   if (result.status !== 0) return null;
-  const match = (result.stdout + result.stderr).match(/Python (\\d+)\\.(\\d+)/);
+  const match = (result.stdout + result.stderr).match(/Python (\d+)\.(\d+)/);
   return match ? { major: Number(match[1]), minor: Number(match[2]), text: (result.stdout + result.stderr).trim() } : null;
 }
 
