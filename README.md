@@ -16,6 +16,25 @@ A read-only, multi-broker market-data collection and research platform. Kelnix n
 - `/api/connectors` — connector catalog API.
 
 
+## Latency-arbitrage research endpoint
+
+The authenticated `GET /api/agent/latency-arbitrage` endpoint compares the latest normalized quote from each broker and highlights cases where a fresh feed arrived materially later than an older quote from another feed. It is designed to surface delayed-quote divergence for research; it does not execute orders.
+
+Send the existing `AI_AGENT_TOKEN` as a Bearer token. Optional query parameters:
+
+- `maxReferenceAgeMs` (default 1500, bounded 100–10000): maximum age of the faster reference quote.
+- `minReceiveGapMs` (default 250, bounded 1–30000): minimum difference between local receive timestamps.
+- `maxLaggingAgeMs` (default 15000, bounded by 120000): maximum age of the older quote considered.
+- `estimatedRoundTripCosts` (optional): estimated combined costs for both legs in the instrument's price units.
+
+A `potential_net_edge` is emitted only when both sources explicitly supply bid/ask quotes and a cost estimate is provided. Indicative feeds such as Deriv remain labelled `indicative_divergence` and are never treated as executable. The comparison uses local receive-time gaps; broker timestamps from different providers are not assumed to share a synchronized clock. A candidate is not proof of an available fill, accepted order, or profit.
+
+For meaningful multi-broker research, connect at least two independently authorized broker feeds (MT4/MT5 bridge or cTrader Open API), give each broker/account a distinct broker label, and ensure each sends genuine bid/ask ticks. The Deriv public feed is useful as an additional indicative reference only. The existing OANDA REST connector is polled and should not be mistaken for a low-latency streaming feed.
+
+### cTrader sidecar notes
+
+The cTrader adapter retains partial bid/ask spot updates until it has a complete non-crossed quote. See [the cTrader adapter guide](ctrader/README.md) for per-account configuration, running multiple broker feeds with distinct labels, and its standalone helper tests. Use a separate process and unique broker label for each independently connected broker/account.
+
 ## Built-in AI assistant
 
 Open `/assistant` to use the in-app Kelnix Market Assistant. It can explain connector setup, inspect the latest normalized bid/ask observations, identify stale or indicative quotes, discuss spreads and cross-broker quote differences, and help plan research checks. Each request includes a bounded current market snapshot from the quote store.

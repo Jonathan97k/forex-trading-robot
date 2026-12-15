@@ -231,7 +231,7 @@ export async function readLatestMarketQuotes(): Promise<BridgeQuote[]> {
       await ensureDatabase(client);
       const result = await client.query(
         `SELECT broker, adapter_id AS "adapterId", symbol, instrument AS pair, bid, ask,
-          received_at_ms AS "receivedAtMs", quote_type AS "quoteType"
+          broker_time_ms AS "brokerTimeMs", received_at_ms AS "receivedAtMs", quote_type AS "quoteType"
          FROM latest_quotes ORDER BY broker, instrument`);
       return result.rows.map((row) => ({ ...row, bid: Number(row.bid), ask: Number(row.ask),
         brokerTimeMs: row.brokerTimeMs == null ? null : Number(row.brokerTimeMs),
