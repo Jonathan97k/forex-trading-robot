@@ -20,8 +20,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Check cTrader adapter syntax
-        run: python -m py_compile ctrader/kelnix_ctrader_quotes.py
+      - name: Install cTrader Python adapter dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r ctrader/requirements.txt
+      - name: Check cTrader adapter syntax and imports
+        run: python -c "import ctrader_open_api, twisted" && python -m py_compile ctrader/kelnix_ctrader_quotes.py
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:

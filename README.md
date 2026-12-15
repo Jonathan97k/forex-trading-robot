@@ -350,7 +350,7 @@ The GitHub Actions workflow runs on Linux and Windows and performs Python syntax
 
 Kelnix provides a `kelnix-arb` command so you can operate the workstation directly from your terminal; Google Colab is optional.
 
-**Requirements:** Node.js 20+ and npm. On Kali/Linux/macOS, run:
+**Requirements:** Node.js 20+ with npm, and Python 3.10+ with `venv`/`pip`. The installer installs all declared Node packages and the cTrader Python adapter requirements into an isolated `.venv-ctrader` environment. pandas is not currently used by this codebase, so it is deliberately not installed. On Kali/Linux/macOS or Google Colab Terminal, run:
 
 ```bash
 git clone https://github.com/Jonathan97k/forex-trading-robot.git
@@ -366,6 +366,7 @@ Then open `http://127.0.0.1:3000` in your browser. Keep the terminal open while 
 Useful commands:
 
 ```bash
+kelnix-arb ctrader   # start the cTrader read-only quote adapter (after configuring credentials)
 kelnix-arb test      # run automated tests
 kelnix-arb check     # typecheck, tests, and production build
 kelnix-arb build     # create production build
@@ -373,7 +374,7 @@ kelnix-arb serve     # serve the production build
 kelnix-arb help      # show all commands
 ```
 
-The first install creates a local `.env.local` from `.env.example` if one does not already exist. Configure only credentials for services you are authorized to use. Do not share or commit `.env.local`.
+The installer creates `.env.local` from `.env.example`, installs Node dependencies, creates `.venv-ctrader`, and installs `ctrader/requirements.txt`. It does not install broker accounts, API approvals, MT4/MT5 desktop terminals, or credentials. Configure only services you are authorized to use. Do not share or commit `.env.local`. Start the cTrader adapter separately with `kelnix-arb ctrader` after the app is running and cTrader credentials plus `CONNECTOR_INGEST_TOKEN` are configured.
 
 
 

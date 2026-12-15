@@ -9,3 +9,5 @@ out
 
 # Local market tick journal and runtime data
 data/
+
+.venv-ctrader/
