@@ -344,3 +344,48 @@ npm run build
 ```
 
 The GitHub Actions workflow runs on Linux and Windows and performs Python syntax validation, dependency installation, TypeScript validation, unit tests and a production build.
+
+
+## Install and operate from your terminal
+
+Kelnix provides a `kelnix-arb` command so you can operate the workstation directly from your terminal; Google Colab is optional.
+
+**Requirements:** Node.js 20+ and npm. On Kali/Linux/macOS, run:
+
+```bash
+git clone https://github.com/Jonathan97k/forex-trading-robot.git
+cd forex-trading-robot
+npm link
+kelnix-arb install
+kelnix-arb doctor
+kelnix-arb start
+```
+
+Then open `http://127.0.0.1:3000` in your browser. Keep the terminal open while using the workstation; press `Ctrl+C` to stop it.
+
+Useful commands:
+
+```bash
+kelnix-arb test      # run automated tests
+kelnix-arb check     # typecheck, tests, and production build
+kelnix-arb build     # create production build
+kelnix-arb serve     # serve the production build
+kelnix-arb help      # show all commands
+```
+
+The first install creates a local `.env.local` from `.env.example` if one does not already exist. Configure only credentials for services you are authorized to use. Do not share or commit `.env.local`.
+
+
+
+**Google Colab terminal:** the same Linux commands work in Colab's Terminal. After `kelnix-arb start`, use a notebook cell to obtain the browser-accessible proxy URL:
+
+```python
+from google.colab.output import eval_js
+print(eval_js("google.colab.kernel.proxyPort(3000)"))
+```
+
+The CLI detects a Colab runtime and binds the app for the Colab port proxy. Colab sessions are temporary and disconnect when the runtime is reclaimed; this is not an always-on VPS.
+
+To update later, run `git pull` inside the cloned project directory, followed by `kelnix-arb install`.
+
+**Important:** this is a local research workstation and read-only scanner. It does not place trades. Broker feeds still need to be configured and validated separately; installing the command does not automatically connect broker accounts. Colab remains an optional temporary environment, not a requirement for terminal use.
