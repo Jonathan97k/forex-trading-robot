@@ -55,8 +55,9 @@ try {
         console.error('Dependencies are missing. Run: kelnix-arb install');
         process.exit(1);
       }
-      console.log('Starting Kelnix locally at http://127.0.0.1:3000 (Ctrl+C to stop)');
-      const child = spawn('npm', ['run', 'dev', '--', '--hostname', '127.0.0.1'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
+      const host = process.env.COLAB_RELEASE_TAG || process.env.COLAB_GPU ? '0.0.0.0' : '127.0.0.1';
+      console.log(`Starting Kelnix at http://127.0.0.1:3000 (bind: ${host}; Ctrl+C to stop)`);
+      const child = spawn('npm', ['run', 'dev', '--', '--hostname', host], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
       child.on('exit', code => { process.exitCode = code ?? 1; });
       for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
       break;
