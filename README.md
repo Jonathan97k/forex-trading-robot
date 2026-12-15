@@ -31,6 +31,10 @@ A `potential_net_edge` is emitted only when both sources explicitly supply bid/a
 
 For meaningful multi-broker research, connect at least two independently authorized broker feeds (MT4/MT5 bridge or cTrader Open API), give each broker/account a distinct broker label, and ensure each sends genuine bid/ask ticks. The Deriv public feed is useful as an additional indicative reference only. The existing OANDA REST connector is polled and should not be mistaken for a low-latency streaming feed.
 
+### cTrader sidecar notes
+
+The cTrader adapter retains partial bid/ask spot updates until it has a complete non-crossed quote. See [the cTrader adapter guide](ctrader/README.md) for per-account configuration, running multiple broker feeds with distinct labels, and its standalone helper tests. Use a separate process and unique broker label for each independently connected broker/account.
+
 ## Built-in AI assistant
 
 Open `/assistant` to use the in-app Kelnix Market Assistant. It can explain connector setup, inspect the latest normalized bid/ask observations, identify stale or indicative quotes, discuss spreads and cross-broker quote differences, and help plan research checks. Each request includes a bounded current market snapshot from the quote store.
