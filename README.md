@@ -375,6 +375,17 @@ kelnix-arb help      # show all commands
 
 The first install creates a local `.env.local` from `.env.example` if one does not already exist. Configure only credentials for services you are authorized to use. Do not share or commit `.env.local`.
 
+
+
+**Google Colab terminal:** the same Linux commands work in Colab's Terminal. After `kelnix-arb start`, use a notebook cell to obtain the browser-accessible proxy URL:
+
+```python
+from google.colab.output import eval_js
+print(eval_js("google.colab.kernel.proxyPort(3000)"))
+```
+
+The CLI detects a Colab runtime and binds the app for the Colab port proxy. Colab sessions are temporary and disconnect when the runtime is reclaimed; this is not an always-on VPS.
+
 To update later, run `git pull` inside the cloned project directory, followed by `kelnix-arb install`.
 
 **Important:** this is a local research workstation and read-only scanner. It does not place trades. Broker feeds still need to be configured and validated separately; installing the command does not automatically connect broker accounts. Colab remains an optional temporary environment, not a requirement for terminal use.
