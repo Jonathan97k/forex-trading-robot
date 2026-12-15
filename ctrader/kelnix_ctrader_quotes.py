@@ -35,6 +35,8 @@ from ctrader_open_api.messages.OpenApiMessages_pb2 import (
     ProtoOASymbolsListRes,
 )
 from twisted.internet import reactor, task
+
+from quote_state import merge_spot_quote
 from twisted.internet.threads import deferToThread
 
 logging.basicConfig(
@@ -82,6 +84,7 @@ state: dict[str, Any] = {
     "account_id": int(ACCOUNT_ID) if ACCOUNT_ID else None,
     "pending_symbols": {},
     "symbols": {},
+    "spot_quotes": {},
     "heartbeat": None,
     "flush_loop": None,
     "flush_inflight": False,
@@ -365,16 +368,19 @@ def on_message_received(_client: Client, message: Any) -> None:
                 return
             raw_bid = int(getattr(event, "bid", 0))
             raw_ask = int(getattr(event, "ask", 0))
-            if raw_bid <= 0 or raw_ask <= 0:
-                return
             digits = symbol_info["digits"]
-            # Spotware specifies spot prices in units of 1/100000, rounded
-            # to the instrument's published number of digits.
-            bid = round(raw_bid / 100000, digits)
-            ask = round(raw_ask / 100000, digits)
-            if ask < bid:
-                log.warning("Ignored crossed cTrader quote for %s.", symbol_info["name"])
+            previous = state["spot_quotes"].get(int(getattr(event, "symbolId", 0)), {})
+            bid, ask, complete_quote = merge_spot_quote(
+                previous.get("bid"), previous.get("ask"), raw_bid, raw_ask, digits
+            )
+            state["spot_quotes"][int(getattr(event, "symbolId", 0))] = {
+                "bid": bid, "ask": ask,
+            }
+            if complete_quote is None:
+                if bid is not None and ask is not None and ask < bid:
+                    log.warning("Ignored crossed cTrader quote for %s.", symbol_info["name"])
                 return
+            bid, ask = complete_quote
             timestamp = int(getattr(event, "timestamp", 0) or 0) or None
             # Spotware documents a Unix timestamp; accept either seconds or
             # milliseconds because the field documentation does not specify units.
