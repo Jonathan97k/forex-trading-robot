@@ -355,8 +355,8 @@ Kelnix provides a `kelnix-arb` command so you can operate the workstation direct
 ```bash
 git clone https://github.com/Jonathan97k/forex-trading-robot.git
 cd forex-trading-robot
-npm install
 npm link
+kelnix-arb install
 kelnix-arb doctor
 kelnix-arb start
 ```
@@ -375,6 +375,6 @@ kelnix-arb help      # show all commands
 
 The first install creates a local `.env.local` from `.env.example` if one does not already exist. Configure only credentials for services you are authorized to use. Do not share or commit `.env.local`.
 
-To update later, run `git pull` inside the cloned project directory, followed by `npm install`.
+To update later, run `git pull` inside the cloned project directory, followed by `kelnix-arb install`.
 
 **Important:** this is a local research workstation and read-only scanner. It does not place trades. Broker feeds still need to be configured and validated separately; installing the command does not automatically connect broker accounts. Colab remains an optional temporary environment, not a requirement for terminal use.
