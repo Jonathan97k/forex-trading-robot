@@ -56,13 +56,11 @@ export function analyzeLatencyDifferences(
         const a = group[i];
         const b = group[j];
         if (a.broker.toLowerCase() === b.broker.toLowerCase()) continue;
-        const aAge = nowMs - a.receivedAtMs;
-        const bAge = nowMs - b.receivedAtMs;
         const faster = a.receivedAtMs >= b.receivedAtMs ? a : b;
         const slower = faster === a ? b : a;
         const fasterAgeMs = nowMs - faster.receivedAtMs;
         const slowerAgeMs = nowMs - slower.receivedAtMs;
-        const receiveTimeGapMs = slower.receivedAtMs - faster.receivedAtMs;
+        const receiveTimeGapMs = faster.receivedAtMs - slower.receivedAtMs;
         if (fasterAgeMs > options.maxReferenceAgeMs ||
             receiveTimeGapMs < options.minReceiveGapMs) continue;
 
