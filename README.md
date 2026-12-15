@@ -344,3 +344,33 @@ npm run build
 ```
 
 The GitHub Actions workflow runs on Linux and Windows and performs Python syntax validation, dependency installation, TypeScript validation, unit tests and a production build.
+
+
+## Install and operate from your terminal
+
+Kelnix now exposes a terminal command, `kelnix-arb`, so you can install and operate the workstation without opening Google Colab.
+
+**Requirements:** Node.js 20+ and npm. On Kali/Linux/macOS, install the command from the GitHub repository:
+
+```bash
+npm install -g git+https://github.com/Jonathan97k/forex-trading-robot.git
+kelnix-arb install
+kelnix-arb doctor
+kelnix-arb start
+```
+
+Then open `http://127.0.0.1:3000` in your browser. Keep the terminal open while using the workstation; press `Ctrl+C` to stop it.
+
+Useful commands:
+
+```bash
+kelnix-arb test      # run automated tests
+kelnix-arb check     # typecheck, tests, and production build
+kelnix-arb build     # create production build
+kelnix-arb serve     # serve the production build
+kelnix-arb help      # show all commands
+```
+
+The first install creates a local `.env.local` from `.env.example` if one does not already exist. Configure only credentials for services you are authorized to use. Do not share or commit `.env.local`.
+
+**Important:** this is a local research workstation and read-only scanner. It does not place trades. Broker terminal feeds still need to be configured and validated; installing the command does not automatically connect broker accounts. Colab remains an optional temporary environment, not a requirement for using the terminal installation.
